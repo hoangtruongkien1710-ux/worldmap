@@ -12,7 +12,8 @@ export const dynamic = "force-dynamic";
 export default async function Page({ searchParams }: { searchParams: Promise<StaffSP> }) {
   await guardPage("payroll.view");
   const sp = await searchParams;
-  const { rows, q } = await loadStaff(sp);
+  const { rows, q, departments } = await loadStaff(sp);
+  const deptName = new Map(departments.map((d) => [d.code, d.name]));
   return (
     <>
       <PageHeader title="Hồ sơ nhân sự" subtitle="Theo dõi lương chính, ngày công, buổi dạy của từng người qua các tháng" />
@@ -22,7 +23,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Sta
           <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
           <input name="q" defaultValue={q} placeholder="Tìm theo tên, mã, chức vụ" className="input pl-9" />
         </label>
-        <select name="bp" defaultValue={sp.bp ?? ""} className="input"><option value="">Mọi bộ phận</option><option value="GIAO_VIEN">Giáo viên</option><option value="VAN_PHONG">Văn phòng</option></select>
+        <select name="bp" defaultValue={sp.bp ?? ""} className="input"><option value="">Mọi bộ phận</option>{departments.map((d) => <option key={d.code} value={d.code}>{d.name}</option>)}</select>
         <select name="tt" defaultValue={sp.tt ?? ""} className="input"><option value="">Đang làm</option><option value="nghi">Đã nghỉ</option><option value="tatca">Tất cả</option></select>
         <button className="btn btn-primary">Lọc</button>
       </form>
@@ -43,7 +44,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Sta
                       <Link href={`/ke-toan/tien-luong/nhan-su/${e.id}`} className="font-semibold text-brand-700 hover:underline">{e.fullName}</Link>
                       <div className="text-xs text-slate-500">{e.code} · {e.position ?? "—"}{!e.active && " · đã nghỉ"}</div>
                     </td>
-                    <td className="px-3 py-2.5">{e.department === "GIAO_VIEN" ? "Giáo viên" : "Văn phòng"}</td>
+                    <td className="px-3 py-2.5">{deptName.get(e.department) ?? e.department}</td>
                     <td className="px-3 py-2.5">{last ? monthLabel(last.period.month) : "—"}</td>
                     <td className="whitespace-nowrap px-3 py-2.5 text-right">{last ? money(last.baseSalary) : "—"}</td>
                     <td className="whitespace-nowrap px-3 py-2.5 text-right">

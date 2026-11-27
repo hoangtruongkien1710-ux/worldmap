@@ -9,6 +9,7 @@ import { guardPage, requireUser } from "@/lib/auth/session";
 import { can } from "@/lib/auth/permissions";
 import { money } from "@/lib/money";
 import { loadStaffDetail, type StaffSP } from "@/lib/accounting/loaders";
+import { DepartmentSelect } from "@/components/accounting/department-select";
 import { updateEmployee } from "@/lib/actions/payroll";
 
 export const dynamic = "force-dynamic";
@@ -23,15 +24,16 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   const sp = await searchParams;
   const d = await loadStaffDetail(id, sp);
   if (!d) notFound();
-  const { e, all, lines, years, nam, changes } = d;
+  const { e, all, lines, years, nam, changes, departments } = d;
   const BASE = `/ke-toan/tien-luong/nhan-su/${e.id}`;
   const last = all[all.length - 1];
   const avg = (f: (l: (typeof lines)[number]) => number) => (lines.length ? Math.round(lines.reduce((s, l) => s + f(l), 0) / lines.length) : 0);
-  const teacher = e.department === "GIAO_VIEN";
+  const teacher = all.some((l) => (l.sessions ?? 0) > 0);
+  const deptName = departments.find((x) => x.code === e.department)?.name ?? e.department;
   return (
     <>
       <Link href="/ke-toan/tien-luong/nhan-su" className="mb-3 inline-flex items-center gap-1 text-sm font-semibold text-brand-600 hover:underline"><ArrowLeft size={15} />Hồ sơ nhân sự</Link>
-      <PageHeader title={e.fullName} subtitle={`${e.code} · ${e.position ?? "Chưa có chức vụ"} · ${teacher ? "Giáo viên" : "Văn phòng"}${e.active ? "" : " · đã nghỉ"}`}
+      <PageHeader title={e.fullName} subtitle={`${e.code} · ${e.position ?? "Chưa có chức vụ"} · ${deptName}${e.active ? "" : " · đã nghỉ"}`}
         actions={<>
           {can(user.role, "accounting.post") && (
             <ModalButton label="Sửa thông tin" icon={<Pencil size={15} />} title="Sửa thông tin nhân sự" size="sm">
@@ -39,7 +41,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
                 <Field label="Họ tên"><input name="fullName" defaultValue={e.fullName} maxLength={60} required className="input" /></Field>
                 <Grid>
                   <Field label="Chức vụ"><input name="position" defaultValue={e.position ?? ""} className="input" /></Field>
-                  <Field label="Bộ phận"><select name="department" defaultValue={e.department} className="input"><option value="GIAO_VIEN">Giáo viên (chi phí 632)</option><option value="VAN_PHONG">Văn phòng (chi phí 6422)</option></select></Field>
+                  <DepartmentSelect departments={departments.map((x) => ({ code: x.code, name: x.name }))} defaultValue={e.department} />
                 </Grid>
                 <label className="flex items-center gap-2 text-sm"><input type="checkbox" name="active" value="1" defaultChecked={e.active} /> Đang làm việc</label>
               </ActionForm>
