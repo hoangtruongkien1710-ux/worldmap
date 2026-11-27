@@ -238,3 +238,17 @@ export async function deletePayrollLine(lineId: string, _: ActionResult) {
     return `Đã bỏ ${l.employee.fullName} khỏi bảng lương.`;
   }, PATHS);
 }
+
+/** Sửa thông tin nhân sự trong hồ sơ lương. */
+export async function updateEmployee(id: string, _: ActionResult, f: FormData) {
+  return run(async () => {
+    const user = await requirePermission("accounting.post");
+    const fullName = req(f, "fullName", "họ tên");
+    if (fullName.length > 60) throw new UserError("Họ tên tối đa 60 ký tự.", "fullName");
+    const department = str(f, "department") === "GIAO_VIEN" ? "GIAO_VIEN" : "VAN_PHONG";
+    const position = str(f, "position").slice(0, 80) || null;
+    await db.employee.update({ where: { id }, data: { fullName, department, position, active: f.get("active") === "1" } });
+    await audit(user.id, "update", "Employee", id, { fullName });
+    return "Đã lưu thông tin nhân sự.";
+  }, ["/ke-toan"]);
+}
