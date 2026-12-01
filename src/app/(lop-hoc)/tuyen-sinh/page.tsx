@@ -8,6 +8,7 @@ import { ExportLink } from "@/components/accounting/export-link";
 import { ModalButton } from "@/components/ui/modal";
 import { LeadImportForm } from "@/components/tuyen-sinh/import-form";
 import { StatusSelect } from "@/components/tuyen-sinh/status-select";
+import { DragSelect } from "@/components/tuyen-sinh/drag-select";
 import { AssignBar } from "@/components/tuyen-sinh/assign-bar";
 import { OwnWaitingButton } from "@/components/tuyen-sinh/own-waiting";
 import { db } from "@/lib/db";
@@ -78,7 +79,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Sea
       </FilterForm>
       {manage && <div className="card mb-3 p-3"><AssignBar sales={sales.map((s) => ({ id: s.id, name: saleName(s) ?? "" }))} /></div>}
 
-      <div className="xl-wrap">
+      <DragSelect><div className="xl-wrap">
         <table className="xl min-w-[1500px]">
           <thead>
             <tr>
@@ -105,11 +106,11 @@ export default async function Page({ searchParams }: { searchParams: Promise<Sea
               return (
                 <tr key={l.id}>
                   {manage && <td className="text-center"><input type="checkbox" form="assign-form" name="leadIds" value={l.id} /></td>}
-                  <td className="xl-fix text-center text-slate-500">{l.seq || "—"}</td>
+                  <td className={`xl-fix text-center text-slate-500${manage ? " sel" : ""}`}>{l.seq || "—"}</td>
                   <td className="xl-fix font-semibold" style={{ left: manage ? 32 : 0 }}><Link href={`/tuyen-sinh/${l.code}`} className="text-brand-700 hover:underline">{l.studentName}</Link></td>
                   <td className="whitespace-nowrap">{fmtDate(l.receivedAt.toISOString().slice(0, 10))}</td>
-                  <td className="whitespace-nowrap">{l.studentPhone ?? "—"}</td>
-                  <td>{l.parentName ?? "—"}<div className="text-[11px] text-slate-500">{l.parentPhone}</div></td>
+                  <td className="whitespace-nowrap">{l.studentPhone ? <a href={`tel:${l.studentPhone}`} className="font-medium text-brand-700 hover:underline">{l.studentPhone}</a> : "—"}</td>
+                  <td>{l.parentName ?? "—"}{l.parentPhone && <a href={`tel:${l.parentPhone}`} className="block text-[11px] font-medium text-brand-700 hover:underline">{l.parentPhone}</a>}</td>
                   <td>{l.interestText ?? "—"}</td>
                   <td className="whitespace-nowrap font-medium">{saleName(l.assignedTo) ?? <span className="text-slate-400">Chưa giao</span>}</td>
                   <td><StatusSelect leadId={l.id} value={l.status} disabled={!mine(l.assignedToId)} /></td>
@@ -124,7 +125,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Sea
             })}
           </tbody>
         </table>
-      </div>
+      </div></DragSelect>
       {pages > 1 && (
         <div className="mt-3 flex items-center justify-center gap-2 text-sm print:hidden">
           {page > 1 && <Link className="btn !py-1" href={params({ p: String(page - 1) })}>‹ Trước</Link>}

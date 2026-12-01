@@ -79,8 +79,8 @@ export default async function Page({ params }: { params: Promise<{ code: string 
           <section className="card p-4">
             <h2 className="mb-3 font-bold">Thông tin</h2>
             <dl className="grid gap-x-6 gap-y-2 text-sm sm:grid-cols-2">
-              {([["Trạng thái", <span key="s" className={clsx("badge", STATUS_CLS[l.status])}>{STATUS_LABEL[l.status]}</span>], ["Ngày đăng ký", day(l.receivedAt)], ["SĐT học sinh", l.studentPhone ?? "—"], ["Ngày sinh · giới tính", `${day(l.birthDate)} · ${l.gender ?? "—"}`],
-                ["Phụ huynh", `${l.parentName ?? "—"}${l.parentRelation ? ` (${l.parentRelation})` : ""}`], ["SĐT phụ huynh", l.parentPhone ?? "—"], ["Trường", l.school ?? "—"], ["Địa chỉ", l.address ?? "—"],
+              {([["Trạng thái", <span key="s" className={clsx("badge", STATUS_CLS[l.status])}>{STATUS_LABEL[l.status]}</span>], ["Ngày đăng ký", day(l.receivedAt)], ["SĐT học sinh", l.studentPhone ? <a key="studentPhone" href={`tel:${l.studentPhone}`} className="font-medium text-brand-700 hover:underline">{l.studentPhone}</a> : "—"], ["Ngày sinh · giới tính", `${day(l.birthDate)} · ${l.gender ?? "—"}`],
+                ["Phụ huynh", `${l.parentName ?? "—"}${l.parentRelation ? ` (${l.parentRelation})` : ""}`], ["SĐT phụ huynh", l.parentPhone ? <a key="parentPhone" href={`tel:${l.parentPhone}`} className="font-medium text-brand-700 hover:underline">{l.parentPhone}</a> : "—"], ["Trường", l.school ?? "—"], ["Địa chỉ", l.address ?? "—"],
                 ["Khóa quan tâm", l.interestText ?? "—"], ["Việc cần làm tiếp", `${l.nextAction ?? "—"}${l.nextActionDate ? ` (${day(l.nextActionDate)})` : ""}`], ["Ghi chú", l.note ?? "—"]] as [string, React.ReactNode][]).map(([k, v]) => (
                 <div key={k}><dt className="text-xs font-semibold text-slate-500">{k}</dt><dd>{v}</dd></div>
               ))}

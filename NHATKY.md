@@ -16,3 +16,4 @@
 - 2026-11-27: Nhân sự: bỏ chữ "chi phí" ở ô Bộ phận, thêm bộ phận mới ngay trong popup (bảng Department; chọn hạch toán 632/6422), lọc/báo cáo/chốt lương theo bộ phận.
 - 2026-11-27: Nút In ở mọi trang (PageHeader): xem trước khi in (khổ A4 ngang/dọc), ẩn menu/nút/bộ lọc, bảng không còn thanh cuộn, có dòng ngày in.
 - 2026-12-01: Tuyển sinh & Sale: vai trò Sale (mỗi sale một tài khoản), nhập data Excel có xem trước + ghi nguồn/thời gian/tài khoản nhập, chia data theo dải STT, danh sách kiểu Excel, hồ sơ tư vấn + nhật ký, chốt khóa → chờ lớp, sale tự thêm học viên, bảng sĩ số khóa × sale, xếp lớp, cột Sale ở Học viên/Lớp, dữ liệu mẫu 9 sale + 138 hồ sơ.
+- 2026-12-01: Tuyển sinh: quét chuột ở cột STT để chọn nhiều dòng (đổi màu) rồi giao nhanh; SĐT bấm để gọi; mọi bộ lọc có nút Bộ lọc thu nhỏ/mở rộng (mặc định thu nhỏ trên điện thoại/màn bé).

@@ -33,7 +33,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
     <tr key={e.id}>
       {manage && <td className="text-center">{tick && <input type="checkbox" name="entryIds" value={e.id} />}</td>}
       <td className="font-semibold"><Link href={`/tuyen-sinh/${e.lead.code}`} className="text-brand-700 hover:underline">{e.lead.studentName}</Link></td>
-      <td>{e.lead.parentName ?? "—"}</td><td>{e.lead.studentPhone ?? e.lead.parentPhone ?? "—"}</td><td>{sn(e.sale)}</td><td>{day(e.addedAt)}</td><td>{e.preferredTime ?? "—"}</td>
+      <td>{e.lead.parentName ?? "—"}</td><td>{(() => { const n = e.lead.studentPhone ?? e.lead.parentPhone; return n ? <a href={`tel:${n}`} className="font-medium text-brand-700 hover:underline">{n}</a> : "—"; })()}</td><td>{sn(e.sale)}</td><td>{day(e.addedAt)}</td><td>{e.preferredTime ?? "—"}</td>
       <td>{e.status === "PLACED" ? <span className="font-semibold text-emerald-700">{e.class?.code} · {day(e.placedAt)}</span> : <span className="text-amber-700">Đang chờ</span>}</td>
     </tr>
   );

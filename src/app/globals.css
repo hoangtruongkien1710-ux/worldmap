@@ -69,3 +69,5 @@ html.pv-preview[data-orient="portrait"] [data-main] { width: 210mm; max-width: c
 .xl .g1 { @apply bg-sky-100 text-sky-900; } .xl .g2 { @apply bg-emerald-100 text-emerald-900; }
 .xl .g3 { @apply bg-amber-100 text-amber-900; } .xl .g4 { @apply bg-violet-100 text-violet-900; }
 .xl-wrap { @apply max-h-[70vh] overflow-auto rounded-xl border border-slate-300 bg-white; }
+.xl td.sel { @apply cursor-pointer select-none; }
+.xl tbody tr:has(input[name="leadIds"]:checked) td { background-color: #e0f2fe !important; }
