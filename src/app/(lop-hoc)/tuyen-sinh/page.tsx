@@ -11,6 +11,7 @@ import { StatusSelect } from "@/components/tuyen-sinh/status-select";
 import { DragSelect } from "@/components/tuyen-sinh/drag-select";
 import { AssignBar } from "@/components/tuyen-sinh/assign-bar";
 import { OwnWaitingButton } from "@/components/tuyen-sinh/own-waiting";
+import { OwnImportButton } from "@/components/tuyen-sinh/own-import";
 import { db } from "@/lib/db";
 import { guardPage } from "@/lib/auth/session";
 import { can } from "@/lib/auth/permissions";
@@ -61,6 +62,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Sea
         actions={<>
           {manage && <ModalButton label="Nhập Excel" icon={<Upload size={16} />} title="Nhập data đăng ký từ Excel" size="lg" variant="primary"><LeadImportForm /></ModalButton>}
           {(manage || isSale) && <OwnWaitingButton courses={courses} sales={manage ? sales.map((s) => ({ id: s.id, name: saleName(s) ?? "" })) : undefined} />}
+          {(manage || isSale) && <OwnImportButton sales={manage ? sales.map((s) => ({ id: s.id, name: saleName(s) ?? "" })) : undefined} />}
           {manage && <ExportLink base="/tuyen-sinh" params={{ sale: sp.sale, tt: sp.tt, dot: sp.dot, q: sp.q }} />}
         </>} />
       <TsTabs active="ds" />

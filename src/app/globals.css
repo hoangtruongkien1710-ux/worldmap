@@ -65,6 +65,9 @@ html.pv-preview[data-orient="portrait"] [data-main] { width: 210mm; max-width: c
 .xl tbody tr:hover td { @apply bg-amber-50/60; }
 .xl tbody tr:nth-child(even) td { @apply bg-slate-50/50; }
 .xl .xl-fix { @apply sticky left-0 z-10 bg-white; }
+.xl tbody tr td.xl-fix { background-color: #fff; }
+.xl tbody tr:nth-child(even) td.xl-fix { background-color: #f8fafc; }
+.xl tbody tr:hover td.xl-fix { background-color: #fffbeb; }
 .xl thead .xl-fix { @apply z-30 bg-slate-100; }
 .xl .g1 { @apply bg-sky-100 text-sky-900; } .xl .g2 { @apply bg-emerald-100 text-emerald-900; }
 .xl .g3 { @apply bg-amber-100 text-amber-900; } .xl .g4 { @apply bg-violet-100 text-violet-900; }
