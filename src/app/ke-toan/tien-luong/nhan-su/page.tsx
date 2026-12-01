@@ -1,3 +1,4 @@
+import { FilterForm } from "@/components/classes/filter-form";
 import Link from "next/link";
 import { ArrowDown, ArrowUp, Search } from "lucide-react";
 import { PageHeader } from "@/components/layout/app-shell";
@@ -18,15 +19,14 @@ export default async function Page({ searchParams }: { searchParams: Promise<Sta
     <>
       <PageHeader title="Hồ sơ nhân sự" subtitle="Theo dõi lương chính, ngày công, buổi dạy của từng người qua các tháng" />
       <div className="mb-4"><Tabs items={[{ href: "/ke-toan/tien-luong", label: "Bảng lương theo tháng", active: false }, { href: "/ke-toan/tien-luong/nhan-su", label: "Hồ sơ nhân sự", active: true }]} /></div>
-      <form className="card mb-4 grid gap-3 p-4 sm:grid-cols-[1fr_160px_160px_auto]" action="/ke-toan/tien-luong/nhan-su">
+      <FilterForm action="/ke-toan/tien-luong/nhan-su" resetHref="/ke-toan/tien-luong/nhan-su" active={!!(q || sp.bp || sp.tt)} className="card mb-4 grid gap-3 p-4 sm:grid-cols-[1fr_160px_160px_auto]">
         <label className="relative block">
           <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
           <input name="q" defaultValue={q} placeholder="Tìm theo tên, mã, chức vụ" className="input pl-9" />
         </label>
         <select name="bp" defaultValue={sp.bp ?? ""} className="input"><option value="">Mọi bộ phận</option>{departments.map((d) => <option key={d.code} value={d.code}>{d.name}</option>)}</select>
         <select name="tt" defaultValue={sp.tt ?? ""} className="input"><option value="">Đang làm</option><option value="nghi">Đã nghỉ</option><option value="tatca">Tất cả</option></select>
-        <button className="btn btn-primary">Lọc</button>
-      </form>
+      </FilterForm>
       <div className="card overflow-hidden">
         <div className="overflow-x-auto">
           <table className="w-full min-w-[820px] text-sm">

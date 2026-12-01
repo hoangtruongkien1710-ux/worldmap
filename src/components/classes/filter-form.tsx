@@ -5,7 +5,7 @@ import clsx from "clsx";
 import Link from "next/link";
 import { ChevronDown, RotateCcw, SlidersHorizontal } from "lucide-react";
 
-/** Form lọc dạng GET: đổi dropdown là lọc ngay, không cần bấm nút. */
+/** Form lọc dạng GET: đổi dropdown/ngày là lọc ngay; ô chữ thì gõ xong bấm Enter. Không có nút Lọc, chỉ có nút Bỏ lọc nhỏ. */
 export function FilterForm({ action, children, resetHref, active, className }: { action: string; children: React.ReactNode; resetHref: string; active: boolean; className?: string }) {
   const ref = useRef<HTMLFormElement>(null);
   const [open, setOpen] = useState(true);
@@ -18,14 +18,15 @@ export function FilterForm({ action, children, resetHref, active, className }: {
       <ChevronDown size={15} className={clsx("transition", open && "rotate-180")} />
     </button>
     <form ref={ref} action={action}
-      onChange={(e) => { if ((e.target as HTMLElement).tagName === "SELECT") ref.current?.requestSubmit(); }}
+      onChange={(e) => { const el = e.target as unknown as HTMLInputElement; if (el.tagName === "SELECT" || el.type === "date" || el.type === "month" || el.type === "checkbox") ref.current?.requestSubmit(); }}
       // Bỏ các ô trống để đường dẫn gọn (VD: /lop-hoc?tt=tat-ca)
       onSubmit={() => { ref.current?.querySelectorAll<HTMLInputElement | HTMLSelectElement>("input[name], select[name]").forEach((el) => { if (!el.value) el.disabled = true; }); }}
       className={clsx(!open && "hidden", className ?? "card mb-5 grid grid-cols-2 gap-3 p-3 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-8")}>
       {children}
-      <div className="col-span-2 flex items-end gap-2 sm:col-span-1">
-        <button className="btn btn-primary flex-1">Lọc</button>
-        {active && <Link href={resetHref} className="btn" aria-label="Bỏ lọc" title="Bỏ lọc"><RotateCcw size={16} /></Link>}
+      {/* Nút ẩn để bấm Enter trong ô chữ vẫn lọc được */}
+      <button type="submit" hidden aria-hidden tabIndex={-1} />
+      <div className="flex items-end">
+        <Link href={resetHref} className={clsx("btn !px-2.5 !py-1.5 text-xs", !active && "pointer-events-none opacity-40")} aria-disabled={!active} title="Bỏ lọc"><RotateCcw size={13} /> Bỏ lọc</Link>
       </div>
     </form>
     </div>
