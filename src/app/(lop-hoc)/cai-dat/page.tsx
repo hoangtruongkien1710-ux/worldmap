@@ -10,19 +10,21 @@ import { loadClassOptions } from "@/lib/classes/options";
 import { createClass } from "@/lib/actions/classes";
 import { createCourse } from "@/lib/actions/courses";
 import { getSettings } from "@/lib/settings";
+import { fmtDate } from "@/lib/dates";
+import Link from "next/link";
 
 export const metadata = { title: "Cài đặt" };
 export const dynamic = "force-dynamic";
 
 export default async function Page() {
   await guardPage("settings.manage");
-  const [s, branches, rooms, programs, nCourses, nClasses, options] = await Promise.all([
+  const [s, branches, rooms, programs, courses, classes, options] = await Promise.all([
     getSettings(),
     db.branch.findMany(),
     db.room.findMany({ include: { _count: { select: { classes: { where: { status: "OPEN" } } } } }, orderBy: { name: "asc" } }),
     db.program.findMany({ include: { _count: { select: { courses: true } } }, orderBy: { order: "asc" } }),
-    db.course.count({ where: { active: true } }),
-    db.class.count({ where: { status: "OPEN" } }),
+    db.course.findMany({ where: { active: true }, orderBy: [{ program: { order: "asc" } }, { order: "asc" }], select: { id: true, code: true, name: true, listedPrice: true } }),
+    db.class.findMany({ where: { status: "OPEN" }, orderBy: [{ course: { code: "asc" } }, { startDate: "asc" }], select: { id: true, code: true, name: true, startDate: true, maxStudents: true, course: { select: { name: true } }, _count: { select: { enrollments: { where: { status: "ACTIVE" } } } } } }),
     loadClassOptions(),
   ]);
   const v = (k: string) => String(s[k] ?? "");
@@ -103,7 +105,15 @@ export default async function Page() {
             <ActionForm action={createCourse}><CourseFields programs={programs} /></ActionForm>
           </ModalButton>
         }>
-          <p className="text-sm text-slate-600">{nCourses} khóa học đang áp dụng. Khóa học và giá niêm yết chỉ được thêm ở đây; sale chọn khóa này khi tuyển sinh.</p>
+          <p className="text-sm text-slate-600">{courses.length} khóa học đang áp dụng. Khóa học và giá niêm yết chỉ được thêm ở đây; sale chọn khóa này khi tuyển sinh.</p>
+          <ul className="mt-3 max-h-72 divide-y divide-slate-100 overflow-y-auto rounded-xl border border-slate-100 text-sm">
+            {courses.map((c) => (
+              <li key={c.id} className="flex items-center justify-between gap-2 px-3 py-2">
+                <span className="min-w-0"><span className="font-semibold">{c.name}</span> <span className="text-xs text-slate-500">{c.code}</span></span>
+                <span className="whitespace-nowrap text-slate-600">{c.listedPrice.toLocaleString("vi-VN")}đ</span>
+              </li>
+            ))}
+          </ul>
         </Card>
 
         <Card icon={<Presentation size={18} />} title="Lớp học" tone="text-brand-600 bg-brand-50" action={
@@ -111,7 +121,16 @@ export default async function Page() {
             <ActionForm action={createClass} submitLabel="Tạo lớp"><ClassFields o={options} /></ActionForm>
           </ModalButton>
         }>
-          <p className="text-sm text-slate-600">{nClasses} lớp đang mở. Lớp chỉ được tạo ở đây; học viên chỉ vào lớp từ danh sách Tuyển sinh.</p>
+          <p className="text-sm text-slate-600">{classes.length} lớp đang mở. Lớp chỉ được tạo ở đây; học viên chỉ vào lớp từ danh sách Tuyển sinh.</p>
+          <ul className="mt-3 max-h-72 divide-y divide-slate-100 overflow-y-auto rounded-xl border border-slate-100 text-sm">
+            {classes.length === 0 && <li className="px-3 py-2 text-slate-500">Chưa có lớp nào đang mở.</li>}
+            {classes.map((c) => (
+              <li key={c.id} className="flex items-center justify-between gap-2 px-3 py-2">
+                <span className="min-w-0"><Link href={`/lop-hoc/${encodeURIComponent(c.code)}`} className="font-semibold text-brand-700 hover:underline">{c.code}</Link> <span className="text-xs text-slate-500">{c.course?.name ?? c.name} · khai giảng {fmtDate(c.startDate.toISOString().slice(0, 10))}</span></span>
+                <span className="whitespace-nowrap text-slate-600">{c._count.enrollments}{c.maxStudents ? `/${c.maxStudents}` : ""} học viên</span>
+              </li>
+            ))}
+          </ul>
         </Card>
 
         <Card icon={<DoorOpen size={18} />} title="Phòng học" tone="text-rose-600 bg-rose-50" action={<AddButton kind="room" label="Thêm phòng" />}>
