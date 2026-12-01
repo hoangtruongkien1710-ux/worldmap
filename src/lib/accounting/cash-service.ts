@@ -1,7 +1,7 @@
 import type { Prisma, PrismaClient } from "@prisma/client";
 import { postEntry, type EntryLine } from "./posting";
 import { cashVoucherType, nextCashCode } from "./vouchers";
-import { toDate } from "@/lib/dates";
+import { toDate } from "../dates";
 
 type Tx = PrismaClient | Prisma.TransactionClient;
 
