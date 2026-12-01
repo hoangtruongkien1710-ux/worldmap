@@ -1,5 +1,4 @@
 import { PageHeader } from "@/components/layout/app-shell";
-import { TsTabs } from "@/components/tuyen-sinh/tabs";
 import { db } from "@/lib/db";
 import { guardPage } from "@/lib/auth/session";
 import { fmtDate, toDay } from "@/lib/dates";
@@ -11,7 +10,7 @@ const DAY = ["CN", "T2", "T3", "T4", "T5", "T6", "T7"];
 const n = (v: number) => v.toLocaleString("vi-VN");
 
 export default async function Page() {
-  const user = await guardPage("lead.view");
+  await guardPage("lead.view");
   const [programs, classes] = await Promise.all([
     db.program.findMany({ orderBy: { order: "asc" }, include: { courses: { where: { active: true }, orderBy: { order: "asc" } } } }),
     db.class.findMany({
@@ -24,7 +23,6 @@ export default async function Page() {
   return (
     <>
       <PageHeader title="Khóa học & lớp đang mở" subtitle="Để tư vấn: giá khóa, số buổi, lớp nào còn chỗ, lịch học và ngày khai giảng" />
-      <TsTabs active="kh" manage={user.role !== "SALE"} />
       <h2 className="mb-2 text-lg font-bold">Chương trình & khóa học</h2>
       <div className="xl-wrap mb-8">
         <table className="xl min-w-[800px]">

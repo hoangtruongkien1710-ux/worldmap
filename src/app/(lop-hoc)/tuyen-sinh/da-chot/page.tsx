@@ -2,7 +2,6 @@ import Link from "next/link";
 import clsx from "clsx";
 import type { Prisma } from "@prisma/client";
 import { PageHeader } from "@/components/layout/app-shell";
-import { TsTabs } from "@/components/tuyen-sinh/tabs";
 import { FilterForm, FilterSelect } from "@/components/classes/filter-form";
 import { db } from "@/lib/db";
 import { guardPage } from "@/lib/auth/session";
@@ -44,7 +43,6 @@ export default async function Page({ searchParams }: { searchParams: Promise<Sea
   return (
     <>
       <PageHeader title="Học viên đã chốt khóa" subtitle={isSale && saleKey === user.id ? "Học viên của bạn: đã đóng tiền chưa, đã vào lớp nào" : "Học viên các sale đã chốt khóa, tình trạng đóng tiền và lớp"} />
-      <TsTabs active="dc" manage={user.role !== "SALE"} />
       <FilterForm action="/tuyen-sinh/da-chot" resetHref={isSale ? "/tuyen-sinh/da-chot" : "/tuyen-sinh/da-chot"} active={!!(sp.q || sp.tt || sp.kh || (sp.sale && sp.sale !== (isSale ? user.id : "")))} className="card mb-4 grid grid-cols-2 gap-3 p-3 sm:grid-cols-3 lg:grid-cols-5">
         <label className="col-span-2 block sm:col-span-1"><span className="mb-1 block text-xs font-semibold text-slate-500">Tìm tên / SĐT / mã</span><input name="q" defaultValue={sp.q} className="input w-full" /></label>
         <FilterSelect label="Sale" name="sale" value={saleKey}><option value="">Tất cả</option>{sales.map((s) => <option key={s.id} value={s.id}>{sn(s)}</option>)}</FilterSelect>

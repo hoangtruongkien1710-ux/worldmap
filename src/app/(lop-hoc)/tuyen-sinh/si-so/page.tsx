@@ -1,6 +1,5 @@
 import Link from "next/link";
 import { PageHeader } from "@/components/layout/app-shell";
-import { TsTabs } from "@/components/tuyen-sinh/tabs";
 import { ExportLink } from "@/components/accounting/export-link";
 import { FilterForm } from "@/components/classes/filter-form";
 import { guardPage } from "@/lib/auth/session";
@@ -22,7 +21,6 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ d
     <>
       <PageHeader title="Bảng sĩ số các lớp đang tuyển sinh" subtitle="Sĩ số hiện tại = đang chờ + đã xếp lớp, gộp mọi lớp đang mở của khóa; mỗi cột sale là số học viên sale đó đóng góp"
         actions={<ExportLink base="/tuyen-sinh/si-so" params={{ den: until }} />} />
-      <TsTabs active="ss" />
       <FilterForm action="/tuyen-sinh/si-so" resetHref="/tuyen-sinh/si-so" active={!!until} className="card mb-4 flex flex-wrap items-end gap-3 p-3">
         <label className="block"><span className="mb-1 block text-xs font-semibold text-slate-500">Tính đến ngày chốt</span><input type="date" name="den" defaultValue={until} className="input" /></label>
       </FilterForm>

@@ -3,7 +3,6 @@ import { FileSpreadsheet, Plus, Upload } from "lucide-react";
 import type { Prisma } from "@prisma/client";
 import { PageHeader } from "@/components/layout/app-shell";
 import { FilterForm, FilterSelect } from "@/components/classes/filter-form";
-import { TsTabs } from "@/components/tuyen-sinh/tabs";
 import { ExportLink } from "@/components/accounting/export-link";
 import { ModalButton } from "@/components/ui/modal";
 import { LeadImportForm } from "@/components/tuyen-sinh/import-form";
@@ -65,7 +64,6 @@ export default async function Page({ searchParams }: { searchParams: Promise<Sea
           {(manage || isSale) && <OwnImportButton sales={manage ? sales.map((s) => ({ id: s.id, name: saleName(s) ?? "" })) : undefined} />}
           {manage && <ExportLink base="/tuyen-sinh" params={{ sale: sp.sale, tt: sp.tt, dot: sp.dot, q: sp.q }} />}
         </>} />
-      <TsTabs active="ds" />
       <FilterForm action="/tuyen-sinh" resetHref={isSale ? "/tuyen-sinh?sale=" : "/tuyen-sinh"} active={!!(sp.q || sp.tt || sp.dot || sp.sale)} className="card mb-4 grid grid-cols-2 gap-3 p-3 sm:grid-cols-3 lg:grid-cols-5">
         <label className="col-span-2 block sm:col-span-1"><span className="mb-1 block text-xs font-semibold text-slate-500">Tìm tên / SĐT / mã</span><input name="q" defaultValue={sp.q} className="input w-full" /></label>
         <FilterSelect label="Sale phụ trách" name="sale" value={sp.sale ?? (isSale ? user.id : "")}>
