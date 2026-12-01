@@ -114,8 +114,8 @@ export async function saveSettings(group: "center" | "bank", _: ActionResult, f:
   }, SPATHS);
 }
 
-type Kind = "room" | "subject" | "grade" | "program";
-const LABEL: Record<Kind, string> = { room: "phòng học", subject: "môn học", grade: "đối tượng", program: "chương trình" };
+type Kind = "room" | "subject" | "program";
+const LABEL: Record<Kind, string> = { room: "phòng học", subject: "môn học", program: "chương trình" };
 
 export async function saveCatalog(kind: Kind, id: string | number | null, _: ActionResult, f: FormData) {
   return run(async () => {
@@ -128,10 +128,6 @@ export async function saveCatalog(kind: Kind, id: string | number | null, _: Act
     } else if (kind === "subject") {
       if (id) await db.subject.update({ where: { id: Number(id) }, data: { name } });
       else await db.subject.create({ data: { name } });
-    } else if (kind === "grade") {
-      const order = int(f, "order") ?? 0;
-      if (id) await db.grade.update({ where: { id: Number(id) }, data: { name, order } });
-      else await db.grade.create({ data: { name, order } });
     } else {
       const color = str(f, "color") || "#2463eb";
       if (id) await db.program.update({ where: { id: String(id) }, data: { name, color } });
@@ -151,12 +147,10 @@ export async function deleteCatalog(kind: Kind, id: string | number, _: ActionRe
     const used =
       kind === "room" ? await db.class.count({ where: { roomId: Number(id) } })
       : kind === "subject" ? await db.class.count({ where: { subjectId: Number(id) } })
-      : kind === "grade" ? (await db.student.count({ where: { gradeId: Number(id) } })) + (await db.class.count({ where: { gradeId: Number(id) } }))
       : await db.course.count({ where: { programId: String(id) } });
     if (used) throw new UserError(`Không xóa được vì ${LABEL[kind]} này đang được dùng (${used}). Hãy đổi tên thay vì xóa.`);
     if (kind === "room") await db.room.delete({ where: { id: Number(id) } });
     else if (kind === "subject") await db.subject.delete({ where: { id: Number(id) } });
-    else if (kind === "grade") await db.grade.delete({ where: { id: Number(id) } });
     else await db.program.delete({ where: { id: String(id) } });
     await audit(me.id, "delete", kind, String(id));
     return `Đã xóa ${LABEL[kind]}.`;

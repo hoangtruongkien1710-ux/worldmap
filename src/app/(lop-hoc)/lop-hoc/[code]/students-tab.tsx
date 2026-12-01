@@ -7,7 +7,7 @@ import { fmtDate, todayVN, toDay } from "@/lib/dates";
 import { money } from "@/lib/money";
 import { ActionForm, ConfirmButton, Field, Grid, ModalButton, RowMenu } from "@/components/ui/modal";
 import { StudentFields } from "@/components/classes/forms";
-import { createStudent, enrollStudents, leaveEnrollment, removeEnrollment, updateEnrollment, updateStudent } from "@/lib/actions/students";
+import { leaveEnrollment, removeEnrollment, updateEnrollment, updateStudent } from "@/lib/actions/students";
 import type { classTuition } from "@/lib/tuition/summary";
 
 type Cls = { id: string; code: string; name: string };
@@ -29,9 +29,8 @@ export function Avatar({ name, color }: { name: string; color?: string }) {
 export async function StudentsTab({ cls, sp, manage, canStudent, showMoney, tuition }: {
   cls: Cls & { color: string }; sp: SP; manage: boolean; canStudent: boolean; showMoney: boolean; tuition: Awaited<ReturnType<typeof classTuition>>;
 }) {
-  const [enrollments, grades, attendance] = await Promise.all([
-    db.enrollment.findMany({ where: { classId: cls.id }, include: { student: { include: { grade: true, leads: { select: { assignedTo: { select: { fullName: true, shortName: true } } }, take: 1 } } } }, orderBy: [{ status: "asc" }, { joinDate: "asc" }, { student: { fullName: "asc" } }] }),
-    db.grade.findMany({ orderBy: { order: "asc" } }),
+  const [enrollments, attendance] = await Promise.all([
+    db.enrollment.findMany({ where: { classId: cls.id }, include: { student: { include: { leads: { select: { assignedTo: { select: { fullName: true, shortName: true } } }, take: 1 } } } }, orderBy: [{ status: "asc" }, { joinDate: "asc" }, { student: { fullName: "asc" } }] }),
     db.attendance.groupBy({ by: ["studentId", "status"], where: { session: { classId: cls.id } }, _count: true }),
   ]);
   const filter = sp.loc === "nghi" ? "LEFT" : sp.loc === "tat-ca" ? "ALL" : "ACTIVE";
@@ -45,13 +44,10 @@ export async function StudentsTab({ cls, sp, manage, canStudent, showMoney, tuit
     return total ? { pct: (present / total) * 100, present, total } : null;
   };
   const debt = (eid: string) => tuition.find((t) => t.enrollment.id === eid)?.remain ?? 0;
+  const today = todayVN();
   const base = `/lop-hoc/${cls.code}`;
   const link = (loc?: string) => `${base}?${new URLSearchParams({ ...(loc ? { loc } : {}), ...(sp.q ? { q: sp.q } : {}) })}`;
 
-  const candidates = manage
-    ? await db.student.findMany({ where: { status: "ACTIVE", enrollments: { none: { classId: cls.id, status: "ACTIVE" } } }, include: { grade: true }, orderBy: { fullName: "asc" } })
-    : [];
-  const today = todayVN();
 
   return (
     <section className="card overflow-hidden">
@@ -68,37 +64,7 @@ export async function StudentsTab({ cls, sp, manage, canStudent, showMoney, tuit
             </Link>
           ))}
         </div>
-        {manage && canStudent && (
-          <ModalButton label="Học viên mới" icon={<UserPlus size={16} />} title="Thêm học viên mới vào lớp" subtitle={cls.name} size="lg">
-            <ActionForm action={createStudent.bind(null, cls.id)} submitLabel="Thêm học viên">
-              <StudentFields grades={grades} />
-              <Grid>
-                <Field label="Ngày vào học"><input type="date" name="joinDate" defaultValue={today} className="input" /></Field>
-                <Field label="Ưu đãi (%)"><input type="number" name="percentDiscount" min={0} max={100} defaultValue={0} className="input" /></Field>
-              </Grid>
-            </ActionForm>
-          </ModalButton>
-        )}
-        {manage && (
-          <ModalButton variant="primary" label="Thêm học viên vào lớp" icon={<Plus size={16} />} title="Thêm học viên có sẵn vào lớp" subtitle={`Chọn một hoặc nhiều học viên · ${cls.name}`} size="lg">
-            <ActionForm action={enrollStudents.bind(null, cls.id)} submitLabel="Thêm vào lớp">
-              <div className="max-h-72 divide-y divide-slate-100 overflow-y-auto rounded-xl border border-slate-200">
-                {candidates.length === 0 && <p className="p-4 text-sm text-slate-500">Không còn học viên nào để thêm.</p>}
-                {candidates.map((s) => (
-                  <label key={s.id} className="flex cursor-pointer items-center gap-3 px-3 py-2 text-sm hover:bg-slate-50">
-                    <input type="checkbox" name="studentIds" value={s.id} className="h-4 w-4 accent-brand-500" />
-                    <Avatar name={s.fullName} />
-                    <span className="flex-1"><b>{s.fullName}</b><span className="block text-xs text-slate-500">{s.code} · {s.grade?.name ?? ""} · {s.phone ?? s.parentPhone ?? ""}</span></span>
-                  </label>
-                ))}
-              </div>
-              <Grid>
-                <Field label="Ngày vào học"><input type="date" name="joinDate" defaultValue={today} required className="input" /></Field>
-                <Field label="Ưu đãi (%)"><input type="number" name="percentDiscount" min={0} max={100} defaultValue={0} className="input" /></Field>
-              </Grid>
-            </ActionForm>
-          </ModalButton>
-        )}
+        {manage && <Link href="/tuyen-sinh/si-so" className="btn btn-primary"><UserPlus size={16} />Xếp học viên từ Tuyển sinh</Link>}
       </div>
 
       <div className="overflow-x-auto">
@@ -122,7 +88,7 @@ export async function StudentsTab({ cls, sp, manage, canStudent, showMoney, tuit
                   <td className="px-3 py-2.5">
                     <div className="flex items-center gap-3">
                       <Avatar name={s.fullName} />
-                      <div><Link href={`/hoc-sinh/${s.code}`} className="font-semibold hover:underline">{s.fullName}</Link><div className="text-xs text-slate-500">{s.code} · {s.grade?.name ?? "—"}</div></div>
+                      <div><Link href={`/hoc-sinh/${s.code}`} className="font-semibold hover:underline">{s.fullName}</Link><div className="text-xs text-slate-500">{s.code}</div></div>
                     </div>
                   </td>
                   <td className="px-3 py-2.5"><div>{s.parentName ? `${s.parentName}${s.parentRelation ? ` (${s.parentRelation})` : ""}` : <span className="text-slate-400">Tự liên hệ</span>}</div><Phones s={s} /></td>
@@ -145,7 +111,7 @@ export async function StudentsTab({ cls, sp, manage, canStudent, showMoney, tuit
                       <RowMenu>
                         {canStudent && (
                           <ModalButton variant="menu" label="Sửa hồ sơ học viên" icon={<UserRoundPen size={15} />} title={`Hồ sơ ${s.fullName}`} subtitle={s.code} size="lg">
-                            <ActionForm action={updateStudent.bind(null, s.id)}><StudentFields grades={grades} s={s} withStatus /></ActionForm>
+                            <ActionForm action={updateStudent.bind(null, s.id)}><StudentFields s={s} withStatus /></ActionForm>
                           </ModalButton>
                         )}
                         <ModalButton variant="menu" label="Sửa ghi danh" icon={<Pencil size={15} />} title="Sửa ghi danh" subtitle={`${s.fullName} · ${cls.name}`} size="sm">

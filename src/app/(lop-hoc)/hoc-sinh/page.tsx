@@ -7,8 +7,7 @@ import { monthOf, monthRange, shiftMonth, todayVN, toDate } from "@/lib/dates";
 import type { Prisma } from "@prisma/client";
 import { ActionForm, ConfirmButton, ModalButton, RowMenu } from "@/components/ui/modal";
 import { StudentFields } from "@/components/classes/forms";
-import { EnrollFields } from "@/components/classes/enroll-fields";
-import { createStudent, deleteStudent, updateStudent } from "@/lib/actions/students";
+import { deleteStudent, updateStudent } from "@/lib/actions/students";
 import { PageHeader } from "@/components/layout/app-shell";
 import { db } from "@/lib/db";
 import { guardPage } from "@/lib/auth/session";
@@ -30,16 +29,14 @@ export default async function Page({ searchParams }: { searchParams: Promise<Sea
   const unassigned = sp.tt === "chua-lop" && !teacherId;
   const manage = can(user.role, "student.manage");
 
-  const [classes, teachers, programs, courses, allGrades] = await Promise.all([
+  const [classes, teachers, programs, courses] = await Promise.all([
     db.class.findMany({ where: teacherId ? { teacherId } : {}, orderBy: [{ status: "asc" }, { startDate: "desc" }], select: { id: true, code: true, name: true, color: true, status: true } }),
     teacherId ? [] : db.user.findMany({ where: { role: "TEACHER" }, orderBy: { fullName: "asc" }, select: { id: true, username: true, fullName: true } }),
     db.program.findMany({ orderBy: { order: "asc" } }),
     db.course.findMany({ orderBy: [{ program: { order: "asc" } }, { order: "asc" }] }),
-    db.grade.findMany({ orderBy: { order: "asc" } }),
   ]);
   const cls = classes.find((c) => c.code === sp.lop);
   const teacher = teachers.find((t) => t.username === sp.gv);
-  const grade = allGrades.find((g) => String(g.id) === sp.dt);
   const q = sp.q?.trim();
   const thisMonth = monthOf(todayVN());
   const joinRange = (() => {
@@ -60,11 +57,9 @@ export default async function Page({ searchParams }: { searchParams: Promise<Sea
   const found = await db.student.findMany({
     where: {
       ...(unassigned ? { enrollments: { none: {} } } : { enrollments: { some: en } }),
-      ...(grade ? { gradeId: grade.id } : {}),
       ...(q ? { OR: [{ fullName: { contains: q, mode: "insensitive" } }, { code: { contains: q, mode: "insensitive" } }, { parentPhone: { contains: q } }, { phone: { contains: q } }, { parentName: { contains: q, mode: "insensitive" } }] } : {}),
     },
     include: {
-      grade: true,
       enrollments: { include: { class: { select: { id: true, code: true, name: true, color: true, teacherId: true } } }, orderBy: { joinDate: "desc" } },
       attendance: { select: { status: true } },
       leads: { select: { assignedTo: { select: { fullName: true, shortName: true } } }, take: 1 },
@@ -92,22 +87,14 @@ export default async function Page({ searchParams }: { searchParams: Promise<Sea
       : sp.xep === "chuyen-can" ? rateOf(a) - rateOf(b)
       : a.code.localeCompare(b.code));
   const totalDebt = showMoney ? students.reduce((s, x) => s + debt(x.id), 0) : 0;
-  const filtered = !!(q || sp.lop || sp.gv || sp.ct || sp.kh || sp.dt || sp.vh || sp.hp || sp.xep || (sp.tt && sp.tt !== "dang-hoc"));
+  const filtered = !!(q || sp.lop || sp.gv || sp.ct || sp.kh || sp.vh || sp.hp || sp.xep || (sp.tt && sp.tt !== "dang-hoc"));
   const joinMonths = Array.from({ length: 6 }, (_, i) => shiftMonth(thisMonth, -i));
-  const grades = allGrades;
   const openClasses = classes.filter((c) => c.status === "OPEN");
 
   return (
     <>
       <PageHeader title="Học viên" subtitle={`${students.length} học viên ${unassigned ? "chưa xếp lớp" : status === "ACTIVE" ? "đang học" : status === "LEFT" ? "đã nghỉ / kết thúc khóa" : ""}${cls ? ` · lớp ${cls.name}` : ""}`}
-        actions={manage && (
-          <ModalButton variant="primary" label="Học viên mới" icon={<Plus size={16} />} title="Thêm học viên mới" subtitle="Mã học viên được tạo tự động" size="lg">
-            <ActionForm action={createStudent.bind(null, null)} submitLabel="Thêm học viên">
-              <StudentFields grades={grades} />
-              <EnrollFields classes={openClasses} optional />
-            </ActionForm>
-          </ModalButton>
-        )} />
+        actions={manage && <Link href="/tuyen-sinh" className="btn btn-primary"><Plus size={16} />Thêm từ Tuyển sinh</Link>} />
 
       <FilterForm action="/hoc-sinh" resetHref="/hoc-sinh" active={filtered}>
         <label className="col-span-2 block min-w-0">
@@ -143,10 +130,6 @@ export default async function Page({ searchParams }: { searchParams: Promise<Sea
             </optgroup>
           ))}
         </FilterSelect>
-        <FilterSelect label="Đối tượng" name="dt" value={sp.dt}>
-          <option value="">Tất cả đối tượng</option>
-          {allGrades.map((g) => <option key={g.id} value={String(g.id)}>{g.name}</option>)}
-        </FilterSelect>
         <FilterSelect label="Thời gian vào học" name="vh" value={sp.vh}>
           <option value="">Mọi thời gian</option>
           <option value="3-thang">3 tháng gần đây</option>
@@ -180,7 +163,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Sea
           <table className="w-full min-w-[820px] text-sm">
             <thead className="bg-slate-50 text-left text-xs uppercase tracking-wide text-slate-500">
               <tr>
-                <th className="px-4 py-3">Học viên</th><th className="px-3 py-3">Đối tượng</th><th className="px-3 py-3">Phụ huynh / liên hệ</th>
+                <th className="px-4 py-3">Học viên</th><th className="px-3 py-3">Phụ huynh / liên hệ</th>
                 <th className="px-3 py-3">Lớp</th><th className="px-3 py-3">Sale</th><th className="px-3 py-3 text-right">Chuyên cần</th>
                 {showMoney && <th className="px-4 py-3 text-right">Học phí</th>}
                 {manage && <th className="w-12" />}
@@ -200,7 +183,6 @@ export default async function Page({ searchParams }: { searchParams: Promise<Sea
                       <Link href={`/hoc-sinh/${s.code}`} className="font-semibold text-slate-900 hover:text-brand-600 hover:underline">{s.fullName}</Link>
                       <div className="text-xs text-slate-500">{s.code}{s.school ? ` · ${s.school}` : ""}</div>
                     </td>
-                    <td className="px-3 py-2.5 text-slate-600">{s.grade?.name ?? "—"}</td>
                     <td className="px-3 py-2.5"><div>{s.parentName ?? <span className="text-slate-400">Tự liên hệ</span>}{s.parentRelation ? <span className="text-xs text-slate-500"> ({s.parentRelation})</span> : null}</div><Phones s={s} /></td>
                     <td className="px-3 py-2.5">
                       <div className="flex flex-wrap gap-1">
@@ -227,7 +209,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Sea
                       <td className="px-2 py-2.5 text-right">
                         <RowMenu>
                           <ModalButton variant="menu" label="Sửa hồ sơ" icon={<Pencil size={15} />} title={`Sửa hồ sơ ${s.fullName}`} subtitle={s.code} size="lg">
-                            <ActionForm action={updateStudent.bind(null, s.id)}><StudentFields grades={grades} s={s} withStatus /></ActionForm>
+                            <ActionForm action={updateStudent.bind(null, s.id)}><StudentFields s={s} withStatus /></ActionForm>
                           </ModalButton>
                           <ConfirmButton label="Xóa học viên" icon={<Trash2 size={15} />} title={`Xóa học viên ${s.fullName}?`}
                             message="Chỉ xóa được học viên tạo nhầm (chưa điểm danh, chưa có học phí). Thao tác này không hoàn tác được." action={deleteStudent.bind(null, s.id)} />

@@ -38,7 +38,6 @@ async function readClass(f: FormData) {
     courseId,
     teacherId: opt(f, "teacherId"),
     roomId: int(f, "roomId"),
-    gradeId: int(f, "gradeId"),
     color: str(f, "color") || course.program.color,
     startDate,
     totalSessions: perSession ? null : int(f, "totalSessions"),

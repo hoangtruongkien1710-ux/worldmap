@@ -15,7 +15,6 @@ import { ClassFields } from "@/components/classes/forms";
 import { AddSessionForm } from "@/components/classes/session-forms";
 import { StudentsTab } from "./students-tab";
 import { AttendanceTab } from "./attendance-tab";
-import { TuitionTab } from "./tuition-tab";
 import { deleteClass, setClassStatus, updateClass } from "@/lib/actions/classes";
 
 export const dynamic = "force-dynamic";
@@ -43,10 +42,9 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   const today = todayVN();
   const manage = can(user.role, "class.manage");
   const money_ = can(user.role, "tuition.view");
-  const tab = sp.tab === "diem-danh" ? "att" : sp.tab === "hoc-phi" && money_ ? "fee" : sp.tab === "cong-no" && money_ ? "debt" : "stu";
+  const tab = sp.tab === "diem-danh" ? "att" : "stu";
   const activeCount = c.enrollments.filter((e) => e.status === "ACTIVE").length;
   const tuition = money_ ? await classTuition(c.id, today) : [];
-  const debtors = tuition.filter((t) => t.remain > 0).length;
 
   const options = manage ? await loadClassOptions() : null;
 
@@ -55,10 +53,6 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   const tabs = [
     { key: "stu", href: href(""), label: "Học viên", icon: <Users size={16} />, count: activeCount },
     { key: "att", href: href("diem-danh"), label: "Điểm danh", icon: <ClipboardCheck size={16} /> },
-    ...(money_ ? [
-      { key: "fee", href: href("hoc-phi"), label: "Học phí", icon: <Receipt size={16} /> },
-      { key: "debt", href: href("cong-no"), label: "Công nợ", icon: <HandCoins size={16} />, count: debtors },
-    ] : []),
   ];
 
   return (
@@ -129,7 +123,6 @@ export default async function Page({ params, searchParams }: { params: Promise<{
 
       {tab === "stu" && <StudentsTab cls={c} sp={sp} manage={manage} canStudent={can(user.role, "student.manage")} showMoney={money_} tuition={tuition} />}
       {tab === "att" && <AttendanceTab cls={c} month={sp.thang} canTake={can(user.role, "attendance.take")} manage={manage} />}
-      {(tab === "fee" || tab === "debt") && <TuitionTab cls={c} rows={tuition} sp={sp} debtOnly={tab === "debt"} canCollect={can(user.role, "tuition.collect")} />}
     </>
   );
 }

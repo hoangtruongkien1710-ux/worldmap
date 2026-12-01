@@ -8,6 +8,9 @@ import { db } from "@/lib/db";
 import { guardPage } from "@/lib/auth/session";
 import { fmtDate } from "@/lib/dates";
 import { paidByEntry } from "@/lib/leads/board";
+import { can } from "@/lib/auth/permissions";
+import { EntryPay } from "@/components/tuyen-sinh/entry-pay";
+import { loadEntryPays, loadPayAccounts } from "@/lib/leads/pay";
 
 export const metadata = { title: "Học viên đã chốt" };
 export const dynamic = "force-dynamic";
@@ -33,6 +36,8 @@ export default async function Page({ searchParams }: { searchParams: Promise<Sea
     db.course.findMany({ where: { active: true }, orderBy: [{ program: { order: "asc" } }, { order: "asc" }], select: { code: true, name: true } }),
   ]);
   const money = await paidByEntry(entries);
+  const canCollect = can(user.role, "tuition.collect");
+  const [pays, accounts] = await Promise.all([loadEntryPays(entries), canCollect ? loadPayAccounts() : Promise.resolve([])]);
   const dt = entries.reduce((s, e) => s + e.fee, 0), paid = entries.reduce((s, e) => s + money.get(e.id)!.paid, 0);
   const sn = (s: { fullName: string; shortName: string | null }) => s.shortName ?? s.fullName;
   const stat = (label: string, v: string, cls?: string) => <div className="card px-4 py-3"><div className="text-xs font-semibold text-slate-500">{label}</div><div className={clsx("text-xl font-extrabold", cls)}>{v}</div></div>;
@@ -53,10 +58,10 @@ export default async function Page({ searchParams }: { searchParams: Promise<Sea
         <table className="xl min-w-[900px]">
           <thead><tr>
             <th className="xl-fix min-w-[170px]">Học viên</th><th>Sale</th><th>Khóa học</th><th>Ngày chốt</th>
-            <th className="text-right">Học phí chốt</th><th className="text-right">Đã đóng</th><th className="text-right">Còn nợ</th><th>Tình trạng</th>
+            <th className="text-right">Học phí chốt</th><th className="text-right">Đã đóng</th><th className="text-right">Còn nợ</th><th>Tình trạng</th><th>Thu tiền</th>
           </tr></thead>
           <tbody>
-            {entries.length === 0 && <tr><td colSpan={8} className="py-8 text-center text-slate-500">Chưa có học viên nào.</td></tr>}
+            {entries.length === 0 && <tr><td colSpan={9} className="py-8 text-center text-slate-500">Chưa có học viên nào.</td></tr>}
             {entries.map((e) => {
               const m = money.get(e.id)!, debt = e.fee - m.paid;
               return (
@@ -66,8 +71,9 @@ export default async function Page({ searchParams }: { searchParams: Promise<Sea
                   <td className="text-right">{n(e.fee)}</td><td className="text-right text-emerald-700">{m.paid ? n(m.paid) : "—"}</td>
                   <td className={clsx("text-right font-semibold", debt > 0 ? "text-rose-600" : "text-emerald-700")}>{debt > 0 ? n(debt) : "0"}</td>
                   <td>{e.status === "WAITING"
-                    ? <span className="badge bg-amber-50 text-amber-700">Chưa đóng tiền · chờ xếp lớp</span>
+                    ? debt <= 0 ? <span className="badge bg-sky-50 text-sky-700">Đã đóng đủ · chờ xếp lớp</span> : m.paid ? <span className="badge bg-amber-50 text-amber-700">Đóng một phần · chờ xếp lớp</span> : <span className="badge bg-amber-50 text-amber-700">Chưa đóng tiền</span>
                     : <span className="badge bg-emerald-50 text-emerald-700">Lớp {e.class?.code}{debt <= 0 ? " · đã đóng đủ" : m.paid ? " · đóng một phần" : " · chưa đóng"}</span>}</td>
+                  <td><EntryPay e={pays.get(e.id)!} accounts={accounts} canCollect={canCollect} /></td>
                 </tr>
               );
             })}

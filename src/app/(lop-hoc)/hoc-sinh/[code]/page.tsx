@@ -4,7 +4,7 @@ import { ArrowLeft, CalendarCheck, GraduationCap, Pencil, Phone, Plus, Trash2, W
 import { ActionForm, ConfirmButton, ModalButton, RowMenu } from "@/components/ui/modal";
 import { StudentFields } from "@/components/classes/forms";
 import { EnrollFields } from "@/components/classes/enroll-fields";
-import { deleteStudent, enrollStudents, leaveEnrollment, updateStudent } from "@/lib/actions/students";
+import { deleteStudent, leaveEnrollment, updateStudent } from "@/lib/actions/students";
 import { todayVN } from "@/lib/dates";
 import { PageHeader } from "@/components/layout/app-shell";
 import { db } from "@/lib/db";
@@ -47,25 +47,16 @@ export default async function Page({ params }: { params: Promise<{ code: string 
   const paid = invoices.reduce((t, i) => t + i.paid, 0);
   const manage = can(user.role, "student.manage");
   const canEnroll = can(user.role, "class.manage");
-  const grades = manage ? await db.grade.findMany({ orderBy: { order: "asc" } }) : [];
   const openClasses = canEnroll ? await db.class.findMany({ where: { status: "OPEN", enrollments: { none: { studentId: s.id, status: "ACTIVE" } } }, orderBy: { code: "asc" }, select: { id: true, code: true, name: true } }) : [];
 
   return (
     <>
       <Link href="/hoc-sinh" className="mb-3 inline-flex items-center gap-1 text-sm text-slate-500 hover:text-slate-800"><ArrowLeft size={15} /> Danh sách học viên</Link>
-      <PageHeader title={s.fullName} subtitle={`${s.code} · ${s.grade?.name ?? ""}${s.school ? ` · ${s.school}` : ""}${s.status === "INACTIVE" ? " · đã nghỉ" : ""}`}
+      <PageHeader title={s.fullName} subtitle={`${s.code}${s.school ? ` · ${s.school}` : ""}${s.status === "INACTIVE" ? " · đã nghỉ" : ""}`}
         actions={manage && (
           <>
-            {canEnroll && (
-              <ModalButton label="Ghi danh vào lớp" icon={<Plus size={16} />} title={`Ghi danh ${s.fullName}`} subtitle={s.code}>
-                <ActionForm action={enrollStudents.bind(null, null)} submitLabel="Ghi danh">
-                  <input type="hidden" name="studentIds" value={s.id} />
-                  <EnrollFields classes={openClasses} />
-                </ActionForm>
-              </ModalButton>
-            )}
             <ModalButton variant="primary" label="Sửa hồ sơ" icon={<Pencil size={16} />} title={`Sửa hồ sơ ${s.fullName}`} subtitle={s.code} size="lg">
-              <ActionForm action={updateStudent.bind(null, s.id)}><StudentFields grades={grades} s={s} withStatus /></ActionForm>
+              <ActionForm action={updateStudent.bind(null, s.id)}><StudentFields s={s} withStatus /></ActionForm>
             </ModalButton>
             <RowMenu>
               <ConfirmButton label="Xóa học viên" icon={<Trash2 size={15} />} title={`Xóa học viên ${s.fullName}?`}

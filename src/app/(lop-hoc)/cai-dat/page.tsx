@@ -1,9 +1,14 @@
-import { Building2, DoorOpen, Landmark, Pencil, Plus, Tags, Trash2 } from "lucide-react";
+import { BookOpen, Presentation, Building2, DoorOpen, Landmark, Pencil, Plus, Tags, Trash2 } from "lucide-react";
 import { ActionForm, ConfirmButton, Field, Grid, ModalButton } from "@/components/ui/modal";
 import { deleteCatalog, saveCatalog, saveSettings } from "@/lib/actions/admin";
 import { PageHeader } from "@/components/layout/app-shell";
 import { db } from "@/lib/db";
 import { guardPage } from "@/lib/auth/session";
+import { ClassFields } from "@/components/classes/forms";
+import { CourseFields } from "@/components/classes/course-fields";
+import { loadClassOptions } from "@/lib/classes/options";
+import { createClass } from "@/lib/actions/classes";
+import { createCourse } from "@/lib/actions/courses";
 import { getSettings } from "@/lib/settings";
 
 export const metadata = { title: "Cài đặt" };
@@ -11,13 +16,14 @@ export const dynamic = "force-dynamic";
 
 export default async function Page() {
   await guardPage("settings.manage");
-  const [s, branches, rooms, subjects, grades, programs] = await Promise.all([
+  const [s, branches, rooms, programs, nCourses, nClasses, options] = await Promise.all([
     getSettings(),
     db.branch.findMany(),
     db.room.findMany({ include: { _count: { select: { classes: { where: { status: "OPEN" } } } } }, orderBy: { name: "asc" } }),
-    db.subject.findMany({ include: { _count: { select: { classes: true } } } }),
-    db.grade.findMany({ include: { _count: { select: { students: true } } }, orderBy: { order: "asc" } }),
     db.program.findMany({ include: { _count: { select: { courses: true } } }, orderBy: { order: "asc" } }),
+    db.course.count({ where: { active: true } }),
+    db.class.count({ where: { status: "OPEN" } }),
+    loadClassOptions(),
   ]);
   const v = (k: string) => String(s[k] ?? "");
   const qr = v("bank.bin") && v("bank.accountNo")
@@ -92,6 +98,22 @@ export default async function Page() {
           <p className="mt-2 text-xs text-amber-600">Đây là số tài khoản mẫu, hãy thay bằng tài khoản thật trước khi dùng.</p>
         </Card>
 
+        <Card icon={<BookOpen size={18} />} title="Khóa học" tone="text-indigo-600 bg-indigo-50" action={
+          <ModalButton variant="primary" label="Thêm khóa học" icon={<Plus size={15} />} title="Thêm khóa học vào bảng giá" size="lg">
+            <ActionForm action={createCourse}><CourseFields programs={programs} /></ActionForm>
+          </ModalButton>
+        }>
+          <p className="text-sm text-slate-600">{nCourses} khóa học đang áp dụng. Khóa học và giá niêm yết chỉ được thêm ở đây; sale chọn khóa này khi tuyển sinh.</p>
+        </Card>
+
+        <Card icon={<Presentation size={18} />} title="Lớp học" tone="text-brand-600 bg-brand-50" action={
+          <ModalButton variant="primary" label="Tạo lớp" icon={<Plus size={15} />} title="Tạo lớp mới" subtitle="Hệ thống tự sinh mã lớp và các buổi học theo lịch" size="lg">
+            <ActionForm action={createClass} submitLabel="Tạo lớp"><ClassFields o={options} /></ActionForm>
+          </ModalButton>
+        }>
+          <p className="text-sm text-slate-600">{nClasses} lớp đang mở. Lớp chỉ được tạo ở đây; học viên chỉ vào lớp từ danh sách Tuyển sinh.</p>
+        </Card>
+
         <Card icon={<DoorOpen size={18} />} title="Phòng học" tone="text-rose-600 bg-rose-50" action={<AddButton kind="room" label="Thêm phòng" />}>
           <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
             {rooms.map((r) => (
@@ -105,7 +127,6 @@ export default async function Page() {
 
         <Card icon={<Tags size={18} />} title="Danh mục" tone="text-violet-600 bg-violet-50">
           <List title="Chương trình" kind="program" items={programs.map((p) => ({ id: p.id, name: p.name, color: p.color, note: `${p._count.courses} khóa` }))} />
-          <List title="Đối tượng học viên" kind="grade" items={grades.map((g) => ({ id: g.id, name: g.name, order: g.order, note: `${g._count.students} học viên` }))} />
         </Card>
       </div>
       <p className="mt-4 text-xs text-slate-400">Mục đang được dùng (có lớp, khóa hoặc học viên) không xóa được, chỉ đổi tên.</p>
@@ -132,9 +153,9 @@ function Info({ label, value }: { label: string; value: string }) {
     </div>
   );
 }
-type Kind = "room" | "subject" | "grade" | "program";
+type Kind = "room" | "subject" | "program";
 type Item = { id: string | number; name: string; color?: string; order?: number; note?: string };
-const KIND_LABEL: Record<Kind, string> = { room: "phòng học", subject: "môn học", grade: "đối tượng", program: "chương trình" };
+const KIND_LABEL: Record<Kind, string> = { room: "phòng học", subject: "môn học", program: "chương trình" };
 
 function CatalogFields({ kind, item }: { kind: Kind; item?: Item }) {
   return (
@@ -146,7 +167,6 @@ function CatalogFields({ kind, item }: { kind: Kind; item?: Item }) {
           <Field label="Màu"><input name="color" type="color" defaultValue={item?.color ?? "#2463eb"} className="h-10 w-20 rounded-lg border border-slate-200" /></Field>
         </Grid>
       )}
-      {kind === "grade" && <Field label="Thứ tự hiển thị"><input name="order" type="number" defaultValue={item?.order ?? 0} className="input" /></Field>}
     </>
   );
 }

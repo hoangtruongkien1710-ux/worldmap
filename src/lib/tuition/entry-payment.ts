@@ -1,0 +1,67 @@
+import type { Prisma, PrismaClient } from "@prisma/client";
+import { postEntry } from "../accounting/posting";
+import { nextEntryNo } from "../accounting/vouchers";
+import { createCashTxn } from "../accounting/cash-service";
+import { monthOf, todayVN, toDate } from "../dates";
+import { ensureStudent } from "../leads/student";
+import type { InvoiceItem } from "./summary";
+
+// Chỉ dùng import tương đối: file này cũng được dùng bởi prisma/seed (chạy không có alias "@/").
+type Tx = PrismaClient | Prisma.TransactionClient;
+
+/** Lỗi nghiệp vụ khi thu tiền; action chuyển thành thông báo cho người dùng. */
+export class PayError extends Error {
+  constructor(message: string, public field?: string) { super(message); }
+}
+
+/** Thu học phí theo lượt chốt khóa ở Tuyển sinh (chưa cần xếp lớp). Tự tạo hồ sơ học viên, ghi nhận phải thu một lần theo học phí đã chốt rồi lưu từng lần thu. */
+export async function recordEntryPayment(tx: Tx, i: {
+  entryId: string; amount: number; method: "CASH" | "TRANSFER"; accountId: string; day: string; note?: string | null; txnRef?: string | null; actorId: string; idempotencyKey: string;
+}) {
+  const dup = await tx.payment.findUnique({ where: { idempotencyKey: i.idempotencyKey } });
+  if (dup) return dup;
+  if (!(i.amount > 0)) throw new PayError("Số tiền thu phải lớn hơn 0.");
+  const e = await tx.waitlistEntry.findUniqueOrThrow({ where: { id: i.entryId }, include: { lead: true, course: true, class: true } });
+  if (e.status === "CANCELLED") throw new PayError("Hồ sơ này đã hủy chốt khóa.");
+  const paid = (await tx.payment.aggregate({ where: { entryId: e.id, voidedAt: null }, _sum: { amount: true } }))._sum.amount ?? 0;
+  if (i.amount > e.fee - paid) throw new PayError(`Học phí đã chốt ${e.fee.toLocaleString("vi-VN")}đ, đã thu ${paid.toLocaleString("vi-VN")}đ, chỉ còn ${Math.max(0, e.fee - paid).toLocaleString("vi-VN")}đ.`, "amount");
+  const studentId = await ensureStudent(tx, e.lead);
+  const invoices = await tx.invoice.findMany({ where: { studentId } });
+  let invoice = invoices.find((v) => ((v.lockedDetail ?? []) as InvoiceItem[]).some((it) => it.entryId === e.id));
+  const className = e.class?.name ?? e.course.name;
+  if (!invoice) {
+    const today = todayVN();
+    const item: InvoiceItem = { classId: e.classId ?? `entry:${e.id}`, entryId: e.id, className, gross: e.fee, discount: 0, amount: e.fee };
+    const same = invoices.find((v) => v.month === monthOf(today));
+    invoice = same
+      ? await tx.invoice.update({ where: { id: same.id }, data: { lockedAmount: (same.lockedAmount ?? 0) + e.fee, lockedDetail: [...((same.lockedDetail ?? []) as InvoiceItem[]), item] as never } })
+      : await tx.invoice.create({ data: { studentId, month: monthOf(today), status: "LOCKED", lockedAmount: e.fee, lockedDetail: [item] as never, lockedAt: new Date(), lockedById: i.actorId } });
+    await postEntry(tx, {
+      date: toDate(today), voucherType: "HP", voucherNo: await nextEntryNo(tx, "HP", today),
+      description: `Ghi nhận học phí ${className} – ${e.lead.studentName}`, sourceType: "Invoice", sourceId: invoice.id,
+      lines: [{ accountCode: "131", debit: e.fee, studentId }, { accountCode: "5113", credit: e.fee, studentId }],
+    });
+  }
+  const payment = await tx.payment.create({
+    data: { invoiceId: invoice.id, classId: e.classId, entryId: e.id, amount: i.amount, method: i.method, paidAt: toDate(i.day), collectedById: i.actorId, idempotencyKey: i.idempotencyKey, note: i.note ?? null, txnRef: i.txnRef ?? null },
+  });
+  const cat = await tx.txnCategory.findUnique({ where: { code: "THU_HP" } });
+  await createCashTxn(tx, {
+    type: "IN", accountId: i.accountId, day: i.day, amount: i.amount, categoryId: cat?.id,
+    description: `Thu học phí ${className} – ${e.lead.studentName}${i.note ? ` (${i.note})` : ""}`,
+    counterparty: e.lead.studentName, studentId, paymentId: payment.id,
+    other: { accountCode: "131", studentId },
+  });
+  return payment;
+}
+
+/** Khi xếp lớp: gắn các khoản đã thu / phiếu học phí của lượt chốt vào lớp để công nợ theo lớp khớp. */
+export async function attachEntryToClass(tx: Tx, entryId: string, classId: string, className: string, studentId: string) {
+  await tx.payment.updateMany({ where: { entryId }, data: { classId } });
+  const invoices = await tx.invoice.findMany({ where: { studentId } });
+  for (const v of invoices) {
+    const items = (v.lockedDetail ?? []) as InvoiceItem[];
+    if (!items.some((it) => it.entryId === entryId)) continue;
+    await tx.invoice.update({ where: { id: v.id }, data: { lockedDetail: items.map((it) => (it.entryId === entryId ? { ...it, classId, className } : it)) as never } });
+  }
+}

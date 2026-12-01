@@ -38,15 +38,7 @@ export default async function ClassesPage({ searchParams }: { searchParams: Prom
       <PageHeader
         title="Lớp học"
         subtitle="Các lớp đang mở theo chương trình HSK, IELTS, TOEIC"
-        actions={options && (tab === "courses" ? (
-          <ModalButton variant="primary" label="Thêm khóa học" icon={<Plus size={16} />} title="Thêm khóa học vào bảng giá" size="lg">
-            <ActionForm action={createCourse}><CourseFields programs={programs} /></ActionForm>
-          </ModalButton>
-        ) : (
-          <ModalButton variant="primary" label="Tạo lớp" icon={<Plus size={16} />} title="Tạo lớp mới" subtitle="Hệ thống tự sinh các buổi học theo lịch" size="lg">
-            <ActionForm action={createClass} submitLabel="Tạo lớp"><ClassFields o={options} /></ActionForm>
-          </ModalButton>
-        ))}
+        actions={manage && <Link href="/cai-dat" className="btn btn-primary"><Plus size={16} />Tạo lớp / khóa ở Cài đặt</Link>}
       />
       <div className="mb-5 flex flex-wrap items-center gap-2">
         <TabLink href="/lop-hoc" active={tab === "classes"}>Danh sách lớp</TabLink>
@@ -252,7 +244,7 @@ async function ClassList({ programs, sp, teacherId, showPrice, options }: {
                   </div>
                 )}
                 {showPrice && fee && (
-                  <Link href={`/lop-hoc/${c.code}?tab=${fee.remain ? "cong-no" : "hoc-phi"}`} className={clsx("mt-3 block rounded-xl px-3 py-2 text-[13px] ring-1 transition hover:brightness-95", fee.remain ? "bg-rose-50 ring-rose-100" : "bg-emerald-50 ring-emerald-100")}>
+                  <Link href={`/lop-hoc/${c.code}`} className={clsx("mt-3 block rounded-xl px-3 py-2 text-[13px] ring-1 transition hover:brightness-95", fee.remain ? "bg-rose-50 ring-rose-100" : "bg-emerald-50 ring-emerald-100")}>
                     <div className="flex items-center justify-between gap-2">
                       <span className={fee.remain ? "font-semibold text-rose-700" : "font-semibold text-emerald-700"}>{fee.remain ? `Chưa thu ${money(fee.remain)}` : fee.due ? "Đã thu đủ học phí" : "Chưa phát sinh học phí"}</span>
                       {fee.remain > 0 && <span className="text-xs text-rose-600">{fee.debtors} học viên</span>}

@@ -9,6 +9,8 @@ import { db } from "@/lib/db";
 import { guardPage } from "@/lib/auth/session";
 import { can } from "@/lib/auth/permissions";
 import { fmtDate } from "@/lib/dates";
+import { EntryPay } from "@/components/tuyen-sinh/entry-pay";
+import { loadEntryPays, loadPayAccounts } from "@/lib/leads/pay";
 import { CHANNELS, LEAD_STATUS, STATUS_CLS, STATUS_LABEL } from "@/lib/leads/constants";
 import { cancelWaitlist, closeCourse, logContact, reassignLead, updateLead } from "@/lib/actions/leads";
 
@@ -39,6 +41,9 @@ export default async function Page({ params }: { params: Promise<{ code: string 
     work ? db.course.findMany({ where: { active: true }, orderBy: [{ program: { order: "asc" } }, { order: "asc" }], select: { id: true, code: true, name: true, listedPrice: true } }) : [],
   ]);
   const sn = (s: { fullName: string; shortName: string | null } | null) => (s ? s.shortName ?? s.fullName : "Chưa giao");
+  const canCollect = can(user.role, "tuition.collect");
+  const pays = await loadEntryPays(l.waitlist.map((w) => ({ id: w.id, fee: w.fee, course: w.course, lead: l })));
+  const accounts = canCollect ? await loadPayAccounts() : [];
   const hasActive = l.waitlist.some((w) => w.status !== "CANCELLED");
 
   return (
@@ -157,6 +162,11 @@ export default async function Page({ params }: { params: Promise<{ code: string 
                   <div className="flex items-start justify-between gap-2"><div className="font-bold leading-snug">{w.course.name}</div>
                     {w.status === "WAITING" && <span className="badge bg-amber-100 text-amber-800">Chưa đóng tiền</span>}{w.status === "PLACED" && <span className="badge bg-emerald-100 text-emerald-800">Đã vào lớp</span>}{w.status === "CANCELLED" && <span className="badge bg-slate-200 text-slate-600">Đã hủy</span>}</div>
                   <div className="mt-1.5 text-xs leading-relaxed text-slate-500">Chốt {day(w.addedAt)} · sale {sn(w.sale)}{w.preferredTime ? ` · ${w.preferredTime}` : ""}<br />Học phí chốt: <b className="text-slate-700">{w.fee.toLocaleString("vi-VN")} đ</b></div>
+                  {w.status !== "CANCELLED" && (() => { const pi = pays.get(w.id)!, rem = w.fee - pi.paid; return (
+                    <div className="mt-2 flex flex-wrap items-center justify-between gap-2 rounded-lg bg-white/70 px-2.5 py-2 text-xs ring-1 ring-slate-200">
+                      <span>Đã đóng <b className="text-emerald-700">{pi.paid.toLocaleString("vi-VN")}</b> · còn nợ <b className={rem > 0 ? "text-rose-600" : "text-emerald-700"}>{rem.toLocaleString("vi-VN")}</b></span>
+                      <EntryPay e={pi} accounts={accounts} canCollect={canCollect} />
+                    </div>); })()}
                   {w.status === "PLACED" && <div className="mt-2 text-emerald-700">Lớp <Link className="font-bold underline" href={`/lop-hoc/${w.class?.code}`}>{w.class?.code}</Link> · vào ngày {day(w.placedAt)}</div>}
                   {w.status === "CANCELLED" && <div className="mt-1 text-xs">Lý do hủy: {w.cancelReason}</div>}
                   {manage && w.status === "WAITING" && <div className="mt-2"><ModalButton label="Hủy chờ" icon={<X size={14} />} title="Hủy chờ lớp" size="sm" variant="link"><ActionForm action={cancelWaitlist.bind(null, w.id)} danger submitLabel="Hủy chờ"><Field label="Lý do"><input name="reason" required className="input" /></Field></ActionForm></ModalButton></div>}

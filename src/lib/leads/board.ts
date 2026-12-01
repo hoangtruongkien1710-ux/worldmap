@@ -15,15 +15,11 @@ export const BOARD_STATUS: Record<BoardRow["status"], { label: string; cls: stri
 
 export type EntryMoney = { fee: number; paid: number };
 
-/** Số tiền đã đóng của một lượt chốt khóa: chỉ tính khi đã xếp lớp (tiền thu qua màn Học phí), tối đa bằng học phí chốt. */
-export async function paidByEntry(entries: { id: string; fee: number; status: string; classId: string | null; lead: { studentId: string | null } }[]) {
-  const placed = entries.filter((e) => e.status === "PLACED" && e.classId && e.lead.studentId);
-  const pays = placed.length
-    ? await db.payment.findMany({ where: { voidedAt: null, classId: { in: [...new Set(placed.map((e) => e.classId!))] }, invoice: { studentId: { in: [...new Set(placed.map((e) => e.lead.studentId!))] } } }, select: { classId: true, amount: true, invoice: { select: { studentId: true } } } })
-    : [];
-  const sum = new Map<string, number>();
-  for (const p of pays) { const k = `${p.invoice.studentId}|${p.classId}`; sum.set(k, (sum.get(k) ?? 0) + p.amount); }
-  return new Map(entries.map((e) => [e.id, { fee: e.fee, paid: e.status === "PLACED" ? Math.min(e.fee, sum.get(`${e.lead.studentId}|${e.classId}`) ?? 0) : 0 } as EntryMoney]));
+/** Số tiền đã đóng của một lượt chốt khóa: tổng các lần thu (chưa hủy) gắn với lượt đó, tối đa bằng học phí chốt. Thu ngay ở Tuyển sinh nên chờ xếp lớp cũng có số đã đóng. */
+export async function paidByEntry(entries: { id: string; fee: number }[]) {
+  const rows = entries.length ? await db.payment.groupBy({ by: ["entryId"], where: { voidedAt: null, entryId: { in: entries.map((e) => e.id) } }, _sum: { amount: true } }) : [];
+  const sum = new Map(rows.map((r) => [r.entryId, r._sum.amount ?? 0]));
+  return new Map(entries.map((e) => [e.id, { fee: e.fee, paid: Math.min(e.fee, sum.get(e.id) ?? 0) } as EntryMoney]));
 }
 
 /** Bảng sĩ số: mỗi khóa một dòng. Sĩ số hiện tại = đang chờ (chưa đóng tiền) + đã xếp lớp (đã đóng tiền), gộp mọi lớp đang mở của khóa; tách theo sale: số lượng (SL), doanh thu (DT), đã thanh toán. */

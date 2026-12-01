@@ -7,11 +7,10 @@ export type ClassOptions = {
   courses: { id: string; code: string; name: string; listedPrice: number; priceUnit: string; program: { name: string } }[];
   teachers: { id: string; fullName: string }[];
   rooms: { id: number; name: string }[];
-  grades: { id: number; name: string }[];
 };
 
 type ClassValue = {
-  code: string; name: string; courseId: string | null; teacherId: string | null; roomId: number | null; gradeId: number | null;
+  code: string; name: string; courseId: string | null; teacherId: string | null; roomId: number | null;
   color: string; startDate: Date; totalSessions: number | null; maxStudents: number | null; unitPrice: number;
   schedules: { weekday: number; startTime: string; endTime: string }[];
 };
@@ -46,12 +45,6 @@ export function ClassFields({ o, c }: { o: ClassOptions; c?: ClassValue }) {
             {o.rooms.map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}
           </select>
         </Field>
-        <Field label="Đối tượng">
-          <select name="gradeId" defaultValue={c?.gradeId ?? ""} className="input">
-            <option value="">—</option>
-            {o.grades.map((g) => <option key={g.id} value={g.id}>{g.name}</option>)}
-          </select>
-        </Field>
       </Grid>
       <Grid cols={3}>
         <Field label="Khai giảng"><input type="date" name="startDate" defaultValue={c ? toDay(c.startDate) : todayVN()} required className="input" /></Field>
@@ -83,19 +76,13 @@ export function ClassFields({ o, c }: { o: ClassOptions; c?: ClassValue }) {
   );
 }
 
-type StudentValue = { fullName: string; gradeId: number | null; school: string | null; phone?: string | null; parentName: string | null; parentRelation: string | null; parentPhone: string | null; note: string | null; status?: string };
+type StudentValue = { fullName: string; school: string | null; phone?: string | null; parentName: string | null; parentRelation: string | null; parentPhone: string | null; note: string | null; status?: string };
 
-export function StudentFields({ grades, s, withStatus }: { grades: { id: number; name: string }[]; s?: StudentValue; withStatus?: boolean }) {
+export function StudentFields({ s, withStatus }: { s?: StudentValue; withStatus?: boolean }) {
   return (
     <>
       <Grid>
         <Field label="Họ tên học viên"><input name="fullName" defaultValue={s?.fullName} required maxLength={60} className="input" /></Field>
-        <Field label="Đối tượng">
-          <select name="gradeId" defaultValue={s?.gradeId ?? ""} className="input">
-            <option value="">—</option>
-            {grades.map((g) => <option key={g.id} value={g.id}>{g.name}</option>)}
-          </select>
-        </Field>
       </Grid>
       <Grid>
         <Field label="Trường / nơi làm việc"><input name="school" defaultValue={s?.school ?? ""} className="input" /></Field>

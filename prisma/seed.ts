@@ -10,7 +10,7 @@ import { planSessions } from "../src/lib/schedule/generate";
 import { addDays, todayVN, toDate } from "../src/lib/dates";
 import { seedAccounting } from "./seed-accounting";
 import { seedReportExtras } from "./seed-reports";
-import { seedLeads, seedLeadsPlacement } from "./seed-leads";
+import { seedLeads, seedLeadsPlacement, resetForAdmissions } from "./seed-leads";
 
 const db = new PrismaClient();
 
@@ -264,85 +264,6 @@ async function main() {
     });
   }
 
-  // ---- Học viên ----
-  if ((await db.student.count({ where: { code: { startsWith: "HV" } } })) === 0) {
-    const ho = ["Nguyễn", "Trần", "Lê", "Phạm", "Hoàng", "Vũ", "Đỗ", "Bùi", "Ngô", "Dương", "Phan", "Đặng", "Đinh", "Mai"];
-    const dem = ["Minh", "Thu", "Quỳnh", "Phương", "Hải", "Đức", "Thanh", "Bảo", "Gia", "Ngọc", "Tuấn", "Khánh", "Hà", "Thảo", "Anh"];
-    const ten = ["Anh", "Chi", "Đăng", "Bảo", "Nam", "Linh", "Long", "Hân", "Kiệt", "My", "Khang", "Vy", "Huy", "Hiếu", "Đạt", "Trang", "Uyên", "Phúc"];
-    const schools: Record<string, string[]> = {
-      THCS: ["THCS Trưng Vương", "THCS Cầu Giấy", "THCS Lê Quý Đôn", "THCS Nghĩa Tân"],
-      THPT: ["THPT Chu Văn An", "THPT Kim Liên", "THPT Yên Hòa", "THPT Phan Đình Phùng"],
-      "Sinh viên": ["ĐH Ngoại thương", "ĐH Bách khoa Hà Nội", "ĐH Kinh tế Quốc dân", "Học viện Ngân hàng"],
-      "Người đi làm": ["Công ty TNHH ABC", "Ngân hàng (nhân viên)", "Kế toán tự do", "Công ty xuất nhập khẩu"],
-    };
-    const parentNames = ["Anh Hùng", "Chị Mai", "Chị Lan", "Anh Dũng", "Chị Hà", "Chị Hương", "Anh Tuấn", "Anh Sơn"];
-    let n = 0;
-    const newStudent = async (audience: string, fullName?: string) => {
-      n++;
-      const minor = audience === "THCS" || audience === "THPT";
-      const parent = minor ? pick(parentNames) : null;
-      return db.student.create({
-        data: {
-          code: `HV${String(n).padStart(4, "0")}`,
-          fullName: fullName ?? `${pick(ho)} ${pick(dem)} ${pick(ten)}`,
-          branchId: branch.id,
-          gradeId: await gradeOf(audience),
-          school: pick(schools[audience]),
-          parentName: parent,
-          parentRelation: parent ? (parent.startsWith("Chị") ? "mẹ" : "bố") : null,
-          phone: !minor || rand() < (audience === "THPT" ? 0.8 : 0.4) ? `0${pick(["9", "8", "3", "7"])}${String(Math.floor(10_000_000 + rand() * 89_999_999))}` : null,
-          parentPhone: minor ? `09${String(Math.floor(10_000_000 + rand() * 89_999_999))}` : null,
-        },
-      });
-    };
-    const created: { id: string; audience: string }[] = [];
-    for (const c of CLASSES) {
-      const classRow = await db.class.findUniqueOrThrow({ where: { id: classIds[c.code] } });
-      for (let i = 0; i < c.size; i++) {
-        // 10% học viên học thêm lớp thứ hai: tái sử dụng học viên cùng đối tượng đã có
-        const reuse = created.filter((s) => s.audience === c.audience);
-        const student = reuse.length > 3 && rand() < 0.1
-          ? reuse[Math.floor(rand() * reuse.length)]
-          : await newStudent(c.audience, c.code === "I11-NAM" ? "Vũ Hải Nam" : undefined).then((s) => {
-              const v = { id: s.id, audience: c.audience };
-              created.push(v);
-              return v;
-            });
-        const already = await db.enrollment.findFirst({ where: { studentId: student.id, classId: classRow.id } });
-        if (already) continue;
-        const late = rand() < 0.1 ? 14 : 0; // vài em vào muộn 2 tuần
-        const r = rand();
-        await db.enrollment.create({
-          data: {
-            studentId: student.id,
-            classId: classRow.id,
-            joinDate: toDate(addDays(c.start, late)),
-            status: classRow.status === "ENDED" ? "LEFT" : "ACTIVE",
-            leaveDate: classRow.status === "ENDED" ? classRow.endDate : null,
-            percentDiscount: r < 0.15 ? 10 : r < 0.25 ? 5 : 0, // ưu đãi theo từng thời điểm
-          },
-        });
-      }
-    }
-  }
-
-  // ---- Điểm danh mẫu cho các buổi đã qua (để trống 2 ngày gần nhất để có "buổi chưa điểm danh") ----
-  const cutoff = addDays(today, -2);
-  const pastSessions = await db.session.findMany({
-    where: { date: { lte: toDate(cutoff) }, status: "SCHEDULED", attendance: { none: {} } },
-    include: { class: { include: { enrollments: true } } },
-  });
-  for (const s of pastSessions) {
-    const rows = s.class.enrollments
-      .filter((e) => e.joinDate <= s.date && (!e.leaveDate || e.leaveDate >= s.date))
-      .map((e) => {
-        const r = rand();
-        const status: AttendanceStatus = r < 0.87 ? "PRESENT" : r < 0.94 ? "EXCUSED" : "ABSENT";
-        return { sessionId: s.id, studentId: e.studentId, status, updatedById: s.class.teacherId };
-      });
-    if (rows.length) await db.attendance.createMany({ data: rows, skipDuplicates: true });
-  }
-
   // ---- Nội dung đã dạy, bài tập về nhà cho các buổi đã học ----
   const LESSON: Record<string, (n: number) => [string, string]> = {
     HSK: (n) => [`Bài ${n}: từ vựng, ngữ pháp và luyện nói theo giáo trình`, `Viết chữ Hán bài ${n}, nghe lại audio 2 lần`],
@@ -377,8 +298,28 @@ async function main() {
   // ---- Kế toán: quỹ, ngân hàng, học phí, chi phí, lương, bút toán ----
   await seedAccounting(db, rand, today);
   await seedReportExtras(db, rand, today);
+  // Học viên, lớp, học phí đều xuất phát từ Tuyển sinh: xóa dữ liệu mẫu cũ (một lần) rồi tạo lại từ hồ sơ tuyển sinh.
+  await resetForAdmissions(db);
   await seedLeads(db, rand, today, hash, branch.id);
   await seedLeadsPlacement(db, rand, today);
+
+  // ---- Điểm danh mẫu cho các buổi đã qua (để trống 2 ngày gần nhất để có "buổi chưa điểm danh") ----
+  const cutoff = addDays(today, -2);
+  const pastSessions = await db.session.findMany({
+    where: { date: { lte: toDate(cutoff) }, status: "SCHEDULED", attendance: { none: {} } },
+    include: { class: { include: { enrollments: true } } },
+  });
+  for (const s of pastSessions) {
+    const rows = s.class.enrollments
+      .filter((e) => e.joinDate <= s.date && (!e.leaveDate || e.leaveDate >= s.date))
+      .map((e) => {
+        const r = rand();
+        const status: AttendanceStatus = r < 0.87 ? "PRESENT" : r < 0.94 ? "EXCUSED" : "ABSENT";
+        return { sessionId: s.id, studentId: e.studentId, status, updatedById: s.class.teacherId };
+      });
+    if (rows.length) await db.attendance.createMany({ data: rows, skipDuplicates: true });
+  }
+
 
   const counts = {
     programs: await db.program.count(),

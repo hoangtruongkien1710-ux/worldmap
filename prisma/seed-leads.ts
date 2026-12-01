@@ -5,6 +5,8 @@
  */
 import type { PrismaClient } from "@prisma/client";
 import { addDays, toDate } from "../src/lib/dates";
+import { attachEntryToClass, recordEntryPayment } from "../src/lib/tuition/entry-payment";
+import { ensureStudent } from "../src/lib/leads/student";
 
 const MARK = "seed.leads";
 const SALES = [
@@ -116,13 +118,11 @@ export async function seedLeadsPlacement(db: PrismaClient, rand: () => number, t
   if (!(await db.setting.findUnique({ where: { key: MARK } }))) return;
   const admin = await db.user.findUnique({ where: { username: "admin" } });
   const branch = await db.branch.findFirst();
-  const cat = await db.txnCategory.findUnique({ where: { code: "THU_HP" } });
   const accs = Object.fromEntries((await db.cashAccount.findMany()).map((a) => [a.code, a]));
   const sales = await db.user.findMany({ where: { role: "SALE", active: true } });
   if (!admin || !branch || sales.length === 0) return;
   const pick = <T,>(a: readonly T[]) => a[Math.floor(rand() * a.length)];
   const rnd100k = (v: number) => Math.round(v / 100_000) * 100_000;
-  const { createCashTxn } = await import("../src/lib/accounting/cash-service");
 
   await db.class.updateMany({ where: { status: "OPEN" }, data: { maxStudents: 15 } });
   await db.course.updateMany({ data: { classSizeMax: 15 } });
@@ -130,27 +130,36 @@ export async function seedLeadsPlacement(db: PrismaClient, rand: () => number, t
     await db.waitlistEntry.update({ where: { id: e.id }, data: { fee: i % 5 === 0 ? rnd100k(e.course.listedPrice * 0.9) : e.course.listedPrice } });
   }
 
-  async function pay(studentId: string, classId: string, amount: number, day: string, key: string) {
+  // Thu tiền theo lượt chốt khóa (đúng như ở màn Tuyển sinh): tự tạo hồ sơ học viên, ghi nhận phải thu và phiếu thu / báo có.
+  async function pay(entryId: string, amount: number, day: string, key: string) {
     if (amount <= 0) return;
-    const month = day.slice(0, 7);
-    const inv = (await db.invoice.findUnique({ where: { studentId_month: { studentId, month } } })) ?? (await db.invoice.create({ data: { studentId, month } }));
     const transfer = rand() < 0.75, acc = transfer ? accs.VCB ?? accs.TM : accs.TM;
     if (!acc) return;
-    const p = await db.payment.create({ data: { invoiceId: inv.id, classId, amount, method: transfer ? "TRANSFER" : "CASH", paidAt: toDate(day), collectedById: admin!.id, idempotencyKey: `seed-ls-${key}` } });
-    const stu = await db.student.findUniqueOrThrow({ where: { id: studentId } });
-    await createCashTxn(db, { type: "IN", accountId: acc.id, day, amount, categoryId: cat?.id, description: `Thu học phí – ${stu.fullName}`, counterparty: stu.fullName, studentId, paymentId: p.id, other: { accountCode: "131", studentId, classId } });
+    await db.$transaction((tx) => recordEntryPayment(tx, { entryId, amount, method: transfer ? "TRANSFER" : "CASH", accountId: acc.id, day, actorId: admin!.id, idempotencyKey: `seed-ls-${key}-${amount}` }));
+  }
+  async function place(entryId: string, classId: string, joinDate: string) {
+    const e = await db.waitlistEntry.findUniqueOrThrow({ where: { id: entryId }, include: { lead: true, class: true } });
+    const cls = await db.class.findUniqueOrThrow({ where: { id: classId } });
+    const studentId = await ensureStudent(db, e.lead);
+    const enr = (await db.enrollment.findFirst({ where: { classId, studentId } })) ?? (await db.enrollment.create({ data: { classId, studentId, joinDate: toDate(joinDate) } }));
+    await db.waitlistEntry.update({ where: { id: entryId }, data: { status: "PLACED", classId, enrollmentId: enr.id, placedAt: toDate(joinDate), placedById: admin!.id } });
+    await attachEntryToClass(db, entryId, classId, cls.name, studentId);
   }
   const plan = (fee: number) => { const r = rand(); return r < 0.55 ? fee : r < 0.8 ? rnd100k(fee / 2) : 0; };
 
-  // 1. Học viên đã vào lớp từ trước: gán đóng tiền.
-  for (const e of await db.waitlistEntry.findMany({ where: { status: "PLACED" }, include: { lead: true } })) {
-    if (e.lead.studentId && e.classId) await pay(e.lead.studentId, e.classId, plan(e.fee), e.placedAt ? e.placedAt.toISOString().slice(0, 10) : today, e.id);
+  // 1. Học viên đã vào lớp từ trước: gán đóng tiền theo lượt chốt khóa.
+  for (const e of await db.waitlistEntry.findMany({ where: { status: "PLACED" } })) {
+    await pay(e.id, plan(e.fee), e.placedAt ? e.placedAt.toISOString().slice(0, 10) : today, e.id);
+    if (e.classId) await attachEntryToClass(db, e.id, e.classId, (await db.class.findUniqueOrThrow({ where: { id: e.classId } })).name, (await db.lead.findUniqueOrThrow({ where: { id: e.leadId } })).studentId!);
+  }
+  // 1b. Người còn chờ: một phần đã đóng đủ (chờ admin xếp lớp), một phần đóng một nửa, còn lại chưa đóng.
+  for (const e of await db.waitlistEntry.findMany({ where: { status: "WAITING" } })) {
+    const r = rand();
+    await pay(e.id, r < 0.35 ? e.fee : r < 0.5 ? rnd100k(e.fee / 2) : 0, today, e.id);
   }
 
   // 2. Thêm học viên đã đóng tiền và được xếp lớp, cùng học viên còn chờ.
   let codeN = (await db.lead.count()) + 1000;
-  let stuN = ((await db.student.findFirst({ where: { code: { startsWith: "HV" } }, orderBy: { code: "desc" }, select: { code: true } }))?.code.slice(2) ?? "0") as unknown as number;
-  stuN = Number(stuN);
   let ph = 5000;
   const name = () => `${pick(HO)} ${pick(DEM)} ${pick(TEN)}`;
   const classes = await db.class.findMany({ where: { status: "OPEN", courseId: { not: null } }, include: { course: true, _count: { select: { enrollments: { where: { status: "ACTIVE" } } } } } });
@@ -167,12 +176,9 @@ export async function seedLeadsPlacement(db: PrismaClient, rand: () => number, t
     });
     const entry = await db.waitlistEntry.create({ data: { leadId: lead.id, courseId, saleId: sale.id, addedAt: toDate(joined), fee, preferredTime: pick(["Tối 2-4-6", "Cuối tuần", null]) } });
     if (!placeInto) return;
-    const s = await db.student.create({ data: { code: `HV${String(++stuN).padStart(4, "0")}`, fullName: lead.studentName, branchId: branch.id, school: lead.school, phone: lead.studentPhone, parentName: lead.parentName, parentRelation: lead.parentRelation, parentPhone: lead.parentPhone, note: `Từ hồ sơ tuyển sinh ${lead.code}` } });
     const joinDate = joined > today0 ? today0 : joined;
-    const enr = await db.enrollment.create({ data: { classId: placeInto.id, studentId: s.id, joinDate: toDate(joinDate) } });
-    await db.waitlistEntry.update({ where: { id: entry.id }, data: { status: "PLACED", classId: placeInto.id, enrollmentId: enr.id, placedAt: toDate(joinDate), placedById: admin.id } });
-    await db.lead.update({ where: { id: lead.id }, data: { studentId: s.id } });
-    await pay(s.id, placeInto.id, plan(fee), joinDate, entry.id);
+    await pay(entry.id, plan(fee), joinDate, entry.id);
+    await place(entry.id, placeInto.id, joinDate);
   };
   for (const c of classes) {
     const room = 15 - c._count.enrollments;
@@ -184,4 +190,30 @@ export async function seedLeadsPlacement(db: PrismaClient, rand: () => number, t
     for (let i = 0; i < waiting; i++) await mk(course.id, course.listedPrice);
   }
   await db.setting.create({ data: { key: MARK2, value: true } });
+}
+
+/**
+ * Một lần (Setting "seed.v3"): bỏ dữ liệu mẫu cũ của học viên / lớp / học phí vốn không xuất phát từ Tuyển sinh,
+ * để tạo lại hoàn toàn từ hồ sơ tuyển sinh. Không đụng tới quỹ, ngân hàng, chi phí, lương.
+ */
+export async function resetForAdmissions(db: PrismaClient) {
+  const MARK3 = "seed.v3";
+  if (await db.setting.findUnique({ where: { key: MARK3 } })) return;
+  const paid = await db.cashTxn.findMany({ where: { paymentId: { not: null } }, select: { id: true } });
+  const ids = paid.map((t) => t.id);
+  await db.journalEntry.deleteMany({ where: { OR: [{ sourceType: "Invoice" }, { sourceType: { in: ["CashTxn", "CashTxnVoid"] }, sourceId: { in: ids } }] } });
+  await db.cashTxn.deleteMany({ where: { id: { in: ids } } });
+  await db.cashTxn.updateMany({ where: { studentId: { not: null } }, data: { studentId: null } });
+  await db.payment.deleteMany();
+  await db.adjustment.deleteMany();
+  await db.invoice.deleteMany();
+  await db.attendance.deleteMany();
+  await db.waitlistEntry.deleteMany();
+  await db.leadContact.deleteMany();
+  await db.lead.deleteMany();
+  await db.leadImportBatch.deleteMany();
+  await db.enrollment.deleteMany();
+  await db.student.deleteMany();
+  await db.setting.deleteMany({ where: { key: { in: ["seed.leads", "seed.leads2", "seed.studentPhones"] } } });
+  await db.setting.create({ data: { key: MARK3, value: true } });
 }

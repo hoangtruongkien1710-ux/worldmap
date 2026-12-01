@@ -19,3 +19,4 @@
 - 2026-12-01: Tuyển sinh: quét chuột ở cột STT để chọn nhiều dòng (đổi màu) rồi giao nhanh; SĐT bấm để gọi; mọi bộ lọc có nút Bộ lọc thu nhỏ/mở rộng (mặc định thu nhỏ trên điện thoại/màn bé).
 - 2026-12-01: Tuyển sinh v2: học phí chốt (DT) theo học viên, bảng sĩ số SL/DT từng sale + Tổng/Đã thanh toán/Công nợ, trang Học viên đã chốt và Khóa học & lớp cho sale, bỏ Môn học, mã khóa/lớp tự tạo (HSK1-2612-01), popup/hồ sơ đẹp hơn (header màu, icon, giãn chữ), mock xếp lớp tối đa 15/lớp.
 - 2026-12-01: Sale nhập Excel học viên chờ lớp (xem trước, chuẩn hóa, cảnh báo + hướng dẫn sửa; sale chăm sóc mặc định = người nhập); cột Họ tên cố định nền đặc.
+- 2026-12-01: Học phí/công nợ theo hồ sơ ngay trong Tuyển sinh (nút Thu); bỏ menu Tài chính và mục Đối tượng; khóa/lớp chỉ tạo ở Cài đặt; học viên chỉ từ Tuyển sinh; mock data tạo lại từ Tuyển sinh; sửa lỗi 404 khóa có dấu cách.

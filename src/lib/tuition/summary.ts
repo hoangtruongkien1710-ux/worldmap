@@ -1,6 +1,6 @@
 import { db } from "@/lib/db";
 
-export type InvoiceItem = { classId: string; className: string; gross: number; discount: number; amount: number; note?: string };
+export type InvoiceItem = { classId: string; entryId?: string; className: string; gross: number; discount: number; amount: number; note?: string };
 
 /** Phiếu học phí đã chốt kèm số đã thu, còn nợ. Lọc theo học viên nếu cần. */
 export async function loadInvoices(where: { studentId?: string | { in: string[] } } = {}) {

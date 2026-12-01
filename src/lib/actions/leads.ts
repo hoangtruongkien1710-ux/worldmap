@@ -1,5 +1,7 @@
 "use server";
 
+import { ensureStudent } from "@/lib/leads/student";
+import { attachEntryToClass } from "@/lib/tuition/entry-payment";
 import { db } from "@/lib/db";
 import { requirePermission } from "@/lib/auth/session";
 import { can } from "@/lib/auth/permissions";
@@ -335,29 +337,19 @@ export async function placeWaitlist(_: ActionResult, f: FormData) {
     const wrong = entries.find((e) => cls.courseId && e.courseId !== cls.courseId);
     if (wrong) throw new UserError(`Lớp ${cls.code} thuộc khóa ${cls.course?.name}, còn ${wrong.lead.studentName} chờ khóa ${wrong.course.name}.`, "classId");
     if (cls.maxStudents && cls._count.enrollments + entries.length > cls.maxStudents) throw new UserError(`Lớp ${cls.code} còn ${Math.max(0, cls.maxStudents - cls._count.enrollments)} chỗ (tối đa ${cls.maxStudents}), bạn chọn ${entries.length} học viên.`, "classId");
-    const branch = await db.branch.findFirstOrThrow();
-    const known = await db.student.findMany({ select: { id: true, code: true, fullName: true, phone: true, parentPhone: true } });
     let created = 0;
     await db.$transaction(async (tx) => {
       for (const e of entries) {
         const l = e.lead;
-        let studentId = l.studentId;
-        if (!studentId) {
-          const phones = [l.studentPhone, l.parentPhone].filter(Boolean);
-          const same = known.find((s) => norm(s.fullName) === norm(l.studentName) && phones.some((p) => p === s.phone || p === s.parentPhone));
-          if (same) studentId = same.id;
-          else {
-            const code = await (async () => { const last = await tx.student.findFirst({ where: { code: { startsWith: "HV" } }, orderBy: { code: "desc" }, select: { code: true } }); return `HV${String((last ? Number(last.code.slice(2)) : 0) + 1).padStart(4, "0")}`; })();
-            const s = await tx.student.create({ data: { code, fullName: l.studentName, branchId: branch.id, school: l.school, phone: l.studentPhone, parentName: l.parentName, parentRelation: l.parentRelation, parentPhone: l.parentPhone, note: `Từ hồ sơ tuyển sinh ${l.code}` } });
-            studentId = s.id; created++;
-          }
-        }
+        const had = !!l.studentId;
+        const studentId = await ensureStudent(tx, l);
+        if (!had && !(await tx.lead.findFirst({ where: { studentId, id: { not: l.id } } })) && !(await tx.enrollment.count({ where: { studentId } }))) created++;
         const ex = await tx.enrollment.findFirst({ where: { classId, studentId } });
         const enr = ex
           ? await tx.enrollment.update({ where: { id: ex.id }, data: { status: "ACTIVE", leaveDate: null } })
           : await tx.enrollment.create({ data: { classId, studentId, joinDate: toDate(joinDate) } });
         await tx.waitlistEntry.update({ where: { id: e.id }, data: { status: "PLACED", classId, enrollmentId: enr.id, placedAt: toDate(joinDate), placedById: user.id } });
-        await tx.lead.update({ where: { id: l.id }, data: { studentId } });
+        await attachEntryToClass(tx, e.id, classId, cls.name, studentId);
       }
     });
     await audit(user.id, "place", "Class", classId, { entries: entries.map((e) => e.id) });
