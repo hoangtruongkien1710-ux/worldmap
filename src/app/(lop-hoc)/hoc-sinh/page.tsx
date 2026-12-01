@@ -67,6 +67,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Sea
       grade: true,
       enrollments: { include: { class: { select: { id: true, code: true, name: true, color: true, teacherId: true } } }, orderBy: { joinDate: "desc" } },
       attendance: { select: { status: true } },
+      leads: { select: { assignedTo: { select: { fullName: true, shortName: true } } }, take: 1 },
     },
     orderBy: { code: "asc" },
   });
@@ -180,13 +181,13 @@ export default async function Page({ searchParams }: { searchParams: Promise<Sea
             <thead className="bg-slate-50 text-left text-xs uppercase tracking-wide text-slate-500">
               <tr>
                 <th className="px-4 py-3">Học viên</th><th className="px-3 py-3">Đối tượng</th><th className="px-3 py-3">Phụ huynh / liên hệ</th>
-                <th className="px-3 py-3">Lớp</th><th className="px-3 py-3 text-right">Chuyên cần</th>
+                <th className="px-3 py-3">Lớp</th><th className="px-3 py-3">Sale</th><th className="px-3 py-3 text-right">Chuyên cần</th>
                 {showMoney && <th className="px-4 py-3 text-right">Học phí</th>}
                 {manage && <th className="w-12" />}
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
-              {students.length === 0 && <tr><td colSpan={7} className="px-4 py-8 text-center text-slate-500">Không có học viên phù hợp.</td></tr>}
+              {students.length === 0 && <tr><td colSpan={8} className="px-4 py-8 text-center text-slate-500">Không có học viên phù hợp.</td></tr>}
               {students.map((s) => {
                 const total = s.attendance.length;
                 const present = s.attendance.filter((a) => a.status === "PRESENT").length;
@@ -210,6 +211,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Sea
                         ))}
                       </div>
                     </td>
+                    <td className="whitespace-nowrap px-3 py-2.5 text-slate-600">{(() => { const a = s.leads[0]?.assignedTo; return a ? a.shortName ?? a.fullName : "—"; })()}</td>
                     <td className="px-3 py-2.5 text-right">
                       {rate === null ? <span className="text-slate-400">—</span> : <span className={clsx("font-semibold", rate >= 85 ? "text-emerald-700" : rate >= 70 ? "text-amber-600" : "text-rose-600")}>{rate}%</span>}
                       <div className="text-xs text-slate-400">{present}/{total} buổi</div>

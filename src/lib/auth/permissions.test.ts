@@ -16,6 +16,14 @@ describe("ma trận quyền", () => {
     expect(can("MANAGER", "workspace.accounting")).toBe(false);
     expect(can("MANAGER", "payroll.view")).toBe(false);
   });
+  it("sale chỉ làm việc trong Tuyển sinh, không thấy học viên, học phí, kế toán", () => {
+    expect(can("SALE", "lead.view")).toBe(true);
+    expect(can("SALE", "lead.work")).toBe(true);
+    expect(can("SALE", "lead.manage")).toBe(false);
+    expect(can("SALE", "student.view")).toBe(false);
+    expect(can("SALE", "tuition.view")).toBe(false);
+    expect(can("SALE", "workspace.accounting")).toBe(false);
+  });
   it("chưa đăng nhập thì không có quyền gì", () => {
     expect(can(undefined, "class.view")).toBe(false);
   });

@@ -30,7 +30,7 @@ export async function StudentsTab({ cls, sp, manage, canStudent, showMoney, tuit
   cls: Cls & { color: string }; sp: SP; manage: boolean; canStudent: boolean; showMoney: boolean; tuition: Awaited<ReturnType<typeof classTuition>>;
 }) {
   const [enrollments, grades, attendance] = await Promise.all([
-    db.enrollment.findMany({ where: { classId: cls.id }, include: { student: { include: { grade: true } } }, orderBy: [{ status: "asc" }, { joinDate: "asc" }, { student: { fullName: "asc" } }] }),
+    db.enrollment.findMany({ where: { classId: cls.id }, include: { student: { include: { grade: true, leads: { select: { assignedTo: { select: { fullName: true, shortName: true } } }, take: 1 } } } }, orderBy: [{ status: "asc" }, { joinDate: "asc" }, { student: { fullName: "asc" } }] }),
     db.grade.findMany({ orderBy: { order: "asc" } }),
     db.attendance.groupBy({ by: ["studentId", "status"], where: { session: { classId: cls.id } }, _count: true }),
   ]);
@@ -105,13 +105,13 @@ export async function StudentsTab({ cls, sp, manage, canStudent, showMoney, tuit
         <table className="w-full min-w-[900px] text-sm">
           <thead className="border-y border-slate-100 bg-slate-50 text-left text-xs font-semibold text-slate-500">
             <tr>
-              <th className="px-4 py-3">#</th><th className="px-3 py-3">Học viên</th><th className="px-3 py-3">Phụ huynh / liên hệ</th>
+              <th className="px-4 py-3">#</th><th className="px-3 py-3">Học viên</th><th className="px-3 py-3">Phụ huynh / liên hệ</th><th className="px-3 py-3">Sale</th>
               <th className="px-3 py-3">Ngày vào học</th><th className="px-3 py-3">Học đến</th><th className="px-3 py-3 text-right">Ưu đãi</th>
               <th className="px-3 py-3">Chuyên cần</th>{showMoney && <th className="px-3 py-3 text-right">Còn nợ</th>}<th className="px-3 py-3">Trạng thái</th><th className="w-10" />
             </tr>
           </thead>
           <tbody className="divide-y divide-slate-100">
-            {rows.length === 0 && <tr><td colSpan={10} className="px-4 py-8 text-center text-slate-500">Không có học viên.</td></tr>}
+            {rows.length === 0 && <tr><td colSpan={11} className="px-4 py-8 text-center text-slate-500">Không có học viên.</td></tr>}
             {rows.map((e, i) => {
               const s = e.student;
               const r = rate(s.id);
@@ -126,6 +126,7 @@ export async function StudentsTab({ cls, sp, manage, canStudent, showMoney, tuit
                     </div>
                   </td>
                   <td className="px-3 py-2.5"><div>{s.parentName ? `${s.parentName}${s.parentRelation ? ` (${s.parentRelation})` : ""}` : <span className="text-slate-400">Tự liên hệ</span>}</div><Phones s={s} /></td>
+                  <td className="whitespace-nowrap px-3 py-2.5 text-slate-600">{(() => { const a = s.leads[0]?.assignedTo; return a ? a.shortName ?? a.fullName : "—"; })()}</td>
                   <td className="whitespace-nowrap px-3 py-2.5">{fmtDate(e.joinDate)}</td>
                   <td className="whitespace-nowrap px-3 py-2.5 text-slate-500">{e.leaveDate ? fmtDate(e.leaveDate) : "—"}</td>
                   <td className="px-3 py-2.5 text-right">{e.percentDiscount ? `${e.percentDiscount}%` : "—"}</td>

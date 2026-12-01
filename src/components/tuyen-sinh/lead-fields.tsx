@@ -1,0 +1,42 @@
+import { Field, Grid } from "@/components/ui/modal";
+import { GENDERS, RELATIONS } from "@/lib/leads/constants";
+
+export type LeadValue = { studentName?: string; birthDate?: string | null; gender?: string | null; school?: string | null; address?: string | null; studentPhone?: string | null; parentName?: string | null; parentRelation?: string | null; parentPhone?: string | null; interestText?: string | null; note?: string | null };
+
+/** Ô nhập thông tin học sinh + phụ huynh (dùng cho thêm mới và sửa hồ sơ). */
+export function LeadFields({ v, withBirth }: { v?: LeadValue; withBirth?: boolean }) {
+  return (
+    <>
+      <Grid>
+        <Field label="Họ tên học sinh"><input name="studentName" defaultValue={v?.studentName} required maxLength={60} className="input" /></Field>
+        <Field label="SĐT học sinh"><input name="studentPhone" defaultValue={v?.studentPhone ?? ""} inputMode="tel" className="input" /></Field>
+      </Grid>
+      <Grid>
+        <Field label="Họ tên phụ huynh"><input name="parentName" defaultValue={v?.parentName ?? ""} className="input" /></Field>
+        <Field label="SĐT phụ huynh"><input name="parentPhone" defaultValue={v?.parentPhone ?? ""} inputMode="tel" className="input" /></Field>
+      </Grid>
+      <Grid cols={3}>
+        <Field label="Quan hệ"><select name="parentRelation" defaultValue={v?.parentRelation ?? ""} className="input"><option value="">—</option>{RELATIONS.map((r) => <option key={r}>{r}</option>)}</select></Field>
+        <Field label="Giới tính"><select name="gender" defaultValue={v?.gender ?? ""} className="input"><option value="">—</option>{GENDERS.map((r) => <option key={r}>{r}</option>)}</select></Field>
+        {withBirth && <Field label="Ngày sinh"><input type="date" name="birthDate" defaultValue={v?.birthDate ?? ""} className="input" /></Field>}
+      </Grid>
+      <Grid>
+        <Field label="Trường đang học"><input name="school" defaultValue={v?.school ?? ""} className="input" /></Field>
+        <Field label="Địa chỉ"><input name="address" defaultValue={v?.address ?? ""} className="input" /></Field>
+      </Grid>
+      <Field label="Khóa quan tâm (khách điền)"><input name="interestText" defaultValue={v?.interestText ?? ""} className="input" /></Field>
+    </>
+  );
+}
+
+export function CourseFields({ courses }: { courses: { id: string; code: string; name: string }[] }) {
+  return (
+    <>
+      <Grid>
+        <Field label="Khóa học chốt"><select name="courseId" required defaultValue="" className="input"><option value="" disabled>— chọn khóa —</option>{courses.map((c) => <option key={c.id} value={c.id}>{c.code} · {c.name}</option>)}</select></Field>
+        <Field label="Giờ học mong muốn"><input name="preferredTime" placeholder="VD: tối 2-4-6" className="input" /></Field>
+      </Grid>
+      <Field label="Ghi chú cho admin xếp lớp"><input name="note" className="input" /></Field>
+    </>
+  );
+}

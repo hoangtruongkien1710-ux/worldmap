@@ -10,6 +10,7 @@ import { planSessions } from "../src/lib/schedule/generate";
 import { addDays, todayVN, toDate } from "../src/lib/dates";
 import { seedAccounting } from "./seed-accounting";
 import { seedReportExtras } from "./seed-reports";
+import { seedLeads } from "./seed-leads";
 
 const db = new PrismaClient();
 
@@ -376,11 +377,13 @@ async function main() {
   // ---- Kế toán: quỹ, ngân hàng, học phí, chi phí, lương, bút toán ----
   await seedAccounting(db, rand, today);
   await seedReportExtras(db, rand, today);
+  await seedLeads(db, rand, today, hash, branch.id);
 
   const counts = {
     programs: await db.program.count(),
     courses: await db.course.count(),
     users: await db.user.count(),
+    leads: await db.lead.count(),
     classes: await db.class.count(),
     students: await db.student.count(),
     enrollments: await db.enrollment.count(),
@@ -388,7 +391,7 @@ async function main() {
     attendance: await db.attendance.count(),
   };
   console.log("Đã nạp dữ liệu mẫu:", counts);
-  console.log(`Tài khoản mẫu: ${users.map((u) => u.username).join(", ")} – mật khẩu: ${DEMO_PASSWORD}`);
+  console.log(`Tài khoản mẫu: ${[...users.map((u) => u.username), "sale.thuy", "sale.trang", "sale.hang", "sale.hong", "sale.hien", "sale.chiem", "sale.huyen", "sale.datbeo", "sale.datgay"].join(", ")} – mật khẩu: ${DEMO_PASSWORD}`);
 }
 
 main()

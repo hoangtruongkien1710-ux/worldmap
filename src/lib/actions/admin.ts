@@ -8,7 +8,7 @@ import { audit, int, opt, req, run, str, UserError } from "./util";
 
 /* ---------------- Người dùng ---------------- */
 
-const ROLES = ["ADMIN", "MANAGER", "ACCOUNTANT", "TEACHER"] as const;
+const ROLES = ["ADMIN", "MANAGER", "ACCOUNTANT", "TEACHER", "SALE"] as const;
 const UPATHS = ["/nguoi-dung", "/lop-hoc"];
 
 function readRole(f: FormData) {
@@ -37,7 +37,7 @@ export async function createUser(_: ActionResult, f: FormData) {
     const password = checkPassword(str(f, "password"));
     const branch = await db.branch.findFirst();
     const u = await db.user.create({
-      data: { username, fullName: readName(f), role: readRole(f), phone: opt(f, "phone"), passwordHash: await bcrypt.hash(password, 10), branchId: branch?.id },
+      data: { username, fullName: readName(f), role: readRole(f), phone: opt(f, "phone"), shortName: opt(f, "shortName")?.slice(0, 20) ?? null, passwordHash: await bcrypt.hash(password, 10), branchId: branch?.id },
     });
     await audit(me.id, "create", "User", u.id, { username });
     return `Đã tạo tài khoản ${username}.`;
@@ -49,7 +49,7 @@ export async function updateUser(userId: string, _: ActionResult, f: FormData) {
     const me = await requirePermission("user.manage");
     const role = readRole(f);
     if (userId === me.id && role !== "ADMIN") throw new UserError("Không thể tự bỏ quyền quản trị của chính mình.");
-    await db.user.update({ where: { id: userId }, data: { fullName: readName(f), role, phone: opt(f, "phone") } });
+    await db.user.update({ where: { id: userId }, data: { fullName: readName(f), role, phone: opt(f, "phone"), shortName: opt(f, "shortName")?.slice(0, 20) ?? null } });
     await audit(me.id, "update", "User", userId);
     return "Đã lưu tài khoản.";
   }, UPATHS);

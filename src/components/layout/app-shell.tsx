@@ -7,7 +7,7 @@ import { useState } from "react";
 import clsx from "clsx";
 import {
   ArrowLeftRight, Banknote, BookOpen, CalendarDays, ChartColumn, CircleHelp, HandCoins, House, Landmark,
-  LayoutDashboard, List, LogOut, Menu, Presentation, Receipt, Settings, ShoppingCart, UserCog, Users, Wallet, X,
+  LayoutDashboard, List, PhoneCall, Table2, LogOut, Menu, Presentation, Receipt, Settings, ShoppingCart, UserCog, Users, Wallet, X,
 } from "lucide-react";
 import type { NavGroup } from "./nav";
 import { TONE } from "@/components/ui/tone";
@@ -16,7 +16,7 @@ const ICONS = {
   home: House, calendar: CalendarDays, presentation: Presentation, users: Users, receipt: Receipt,
   "hand-coins": HandCoins, chart: ChartColumn, "user-cog": UserCog, settings: Settings, help: CircleHelp,
   layout: LayoutDashboard, wallet: Wallet, landmark: Landmark, shopping: ShoppingCart, banknote: Banknote,
-  book: BookOpen, list: List,
+  book: BookOpen, list: List, phone: PhoneCall, table: Table2,
 } as const;
 
 type Props = {
@@ -35,7 +35,9 @@ export function AppShell({ workspace, nav, brand, user, switchTo, signOutAction,
   const [open, setOpen] = useState(false);
   const accounting = workspace === "accounting";
   const isActive = (href: string) =>
-    href === "/" || href === "/ke-toan" ? pathname === href : pathname === href || pathname.startsWith(href + "/");
+    href === "/" || href === "/ke-toan" ? pathname === href
+      : href === "/tuyen-sinh" ? pathname === href || (pathname.startsWith(href + "/") && !pathname.startsWith("/tuyen-sinh/si-so"))
+      : pathname === href || pathname.startsWith(href + "/");
   const initials = user.fullName.split(" ").filter(Boolean).map((w) => w[0]).slice(-2).join("").toUpperCase();
 
   return (

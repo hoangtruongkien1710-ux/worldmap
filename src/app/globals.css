@@ -55,3 +55,17 @@ html.pv-preview[data-orient="portrait"] [data-main] { width: 210mm; max-width: c
   html.pv-preview, html.pv-preview body { background: #fff !important; }
   html.pv-preview [data-main] { margin: 0; padding: 0 !important; box-shadow: none; width: auto !important; max-width: none !important; }
 }
+
+/* Bảng kiểu Excel: kẻ ô, tiêu đề dính, cột STT/Họ tên cố định */
+.xl { @apply w-full border-collapse text-[13px]; }
+.xl th, .xl td { @apply border border-slate-200 px-2 py-1 align-middle; }
+.xl thead th { @apply sticky z-20 bg-slate-100 text-left text-xs font-bold text-slate-700; }
+.xl thead tr:first-child th { top: 0; }
+.xl thead tr:nth-child(2) th { top: 28px; }
+.xl tbody tr:hover td { @apply bg-amber-50/60; }
+.xl tbody tr:nth-child(even) td { @apply bg-slate-50/50; }
+.xl .xl-fix { @apply sticky left-0 z-10 bg-white; }
+.xl thead .xl-fix { @apply z-30 bg-slate-100; }
+.xl .g1 { @apply bg-sky-100 text-sky-900; } .xl .g2 { @apply bg-emerald-100 text-emerald-900; }
+.xl .g3 { @apply bg-amber-100 text-amber-900; } .xl .g4 { @apply bg-violet-100 text-violet-900; }
+.xl-wrap { @apply max-h-[70vh] overflow-auto rounded-xl border border-slate-300 bg-white; }

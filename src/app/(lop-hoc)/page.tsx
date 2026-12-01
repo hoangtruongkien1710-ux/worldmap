@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { redirect } from "next/navigation";
 import { CalendarClock, CheckCircle2, CircleAlert, MapPin, Presentation, User, Users } from "lucide-react";
 import { PageHeader } from "@/components/layout/app-shell";
 import type { Tone } from "@/components/layout/nav";
@@ -11,6 +12,7 @@ export const dynamic = "force-dynamic";
 
 export default async function HomePage({ searchParams }: { searchParams: Promise<{ loi?: string }> }) {
   const user = await requireUser();
+  if (user.role === "SALE") redirect("/tuyen-sinh");
   const { loi } = await searchParams;
   const today = todayVN();
   // Giáo viên chỉ thấy lớp mình dạy (lọc ở server).

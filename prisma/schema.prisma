@@ -32,21 +32,28 @@ enum Role {
   MANAGER
   ACCOUNTANT
   TEACHER
+  SALE
 }
 
 model User {
-  id           String   @id @default(cuid())
-  username     String   @unique
+  id           String            @id @default(cuid())
+  username     String            @unique
   passwordHash String
   fullName     String
   role         Role
   phone        String?
-  active       Boolean  @default(true)
+  active       Boolean           @default(true)
   branchId     String?
-  branch       Branch?  @relation(fields: [branchId], references: [id])
-  classes      Class[]  @relation("ClassTeacher")
-  createdAt    DateTime @default(now())
-  updatedAt    DateTime @updatedAt
+  branch       Branch?           @relation(fields: [branchId], references: [id])
+  classes      Class[]           @relation("ClassTeacher")
+  shortName    String? // tên ngắn hiển thị cột sale trên bảng sĩ số ("Thủy", "Đạt béo")
+  leads        Lead[]            @relation("LeadSale")
+  leadsCreated Lead[]            @relation("LeadCreator")
+  batches      LeadImportBatch[] @relation("BatchImporter")
+  leadContacts LeadContact[]
+  waitlistSale WaitlistEntry[]   @relation("WaitSale")
+  createdAt    DateTime          @default(now())
+  updatedAt    DateTime          @updatedAt
 }
 
 model Setting {
@@ -97,10 +104,10 @@ enum PriceUnit {
 }
 
 model Course {
-  id              String    @id @default(cuid())
+  id              String           @id @default(cuid())
   programId       String
-  program         Program   @relation(fields: [programId], references: [id])
-  code            String    @unique // "HSK 1", "IELTS FDN", "TOEIC A"
+  program         Program          @relation(fields: [programId], references: [id])
+  code            String           @unique // "HSK 1", "IELTS FDN", "TOEIC A"
   name            String // "HSK 1", "IELTS Mindset 1"
   level           String? // "HSK 1", "THCS–THPT", "BASIC"
   description     String? // "Nhập môn tiếng Trung", "Mục tiêu 0–350 điểm"
@@ -109,16 +116,17 @@ model Course {
   sessionsMax     Int?
   sessionsPerWeek String? // "2", "2–3"
   durationText    String? // "~3 tháng"
-  sessionHours    Decimal?  @db.Decimal(3, 1)
+  sessionHours    Decimal?         @db.Decimal(3, 1)
   listedPrice     Int
-  priceUnit       PriceUnit @default(COURSE)
+  priceUnit       PriceUnit        @default(COURSE)
   classSizeMin    Int?
   classSizeMax    Int?
   coursebook      String?
-  order           Int       @default(0)
-  active          Boolean   @default(true)
+  order           Int              @default(0)
+  active          Boolean          @default(true)
   classes         Class[]
   materials       CourseMaterial[]
+  waitlist        WaitlistEntry[]
 }
 
 /// Tài liệu / giáo trình của khóa: file tải lên (PDF, Word…) hoặc đường link.
@@ -188,6 +196,7 @@ model Class {
   schedules     ClassSchedule[]
   sessions      Session[]
   enrollments   Enrollment[]
+  waitlist      WaitlistEntry[]
   createdAt     DateTime        @default(now())
   updatedAt     DateTime        @updatedAt
 
@@ -265,6 +274,7 @@ model Student {
   createdAt      DateTime      @default(now())
   updatedAt      DateTime      @updatedAt
   invoices       Invoice[]
+  leads          Lead[]
 
   @@index([parentPhone])
   @@index([branchId, status])
@@ -287,6 +297,7 @@ model Enrollment {
   percentDiscount Int              @default(0)
   status          EnrollmentStatus @default(ACTIVE)
   createdAt       DateTime         @default(now())
+  waitlist        WaitlistEntry[]
 
   @@index([classId])
   @@index([studentId])
@@ -414,17 +425,17 @@ enum CashKind {
 }
 
 model CashAccount {
-  id             String    @id @default(cuid())
-  code           String    @unique // "TM", "VCB", "TCB"
+  id             String      @id @default(cuid())
+  code           String      @unique // "TM", "VCB", "TCB"
   name           String
   kind           CashKind
   bankName       String?
   accountNo      String?
   ledgerCode     String // "1111" tiền mặt, "1121" tiền gửi ngân hàng
-  openingBalance Int       @default(0)
-  openingDate    DateTime  @db.Date
-  active         Boolean   @default(true)
-  txns           CashTxn[] @relation("TxnAccount")
+  openingBalance Int         @default(0)
+  openingDate    DateTime    @db.Date
+  active         Boolean     @default(true)
+  txns           CashTxn[]   @relation("TxnAccount")
   counts         CashCount[]
 }
 
@@ -598,4 +609,118 @@ model JournalLine {
   @@index([accountCode])
   @@index([studentId])
   @@index([supplierId])
+}
+
+/**
+ * ---------------- Tuyển sinh & Sale ----------------
+ */
+
+/// Mỗi lần nhập file Excel = một đợt: ghi nguồn data, thời gian và tài khoản nhập.
+model LeadImportBatch {
+  id           String   @id @default(cuid())
+  source       String // nguồn data admin ghi: "Form Facebook T12", "Hội thảo 28/11"
+  fileName     String
+  importedAt   DateTime @default(now())
+  importedById String
+  importedBy   User     @relation("BatchImporter", fields: [importedById], references: [id])
+  rowCount     Int
+  skippedDup   Int      @default(0)
+  note         String?
+  leads        Lead[]
+}
+
+enum LeadStatus {
+  NEW // Mới tiếp nhận
+  UNREACHABLE // Chưa liên hệ được
+  CONSULTED // Đã tư vấn
+  TRIAL_BOOKED // Hẹn học thử
+  TRIAL_DONE // Đã học thử
+  REGISTERED // Đã đăng ký
+  POSTPONED // Tạm hoãn
+  DROPPED // Ngừng theo dõi
+}
+
+model Lead {
+  id             String           @id @default(cuid())
+  code           String           @unique // HS0001
+  seq            Int // số thứ tự trong đợt nhập, để chia theo dải
+  batchId        String?
+  batch          LeadImportBatch? @relation(fields: [batchId], references: [id])
+  receivedAt     DateTime         @db.Date
+  studentName    String
+  birthDate      DateTime?        @db.Date
+  gender         String?
+  address        String?
+  school         String?
+  studentPhone   String?
+  parentName     String?
+  parentRelation String?
+  parentPhone    String?
+  interestText   String? // khách điền: "Tiếng Anh lớp 9", "HSK 1"
+  source         String // Website, Facebook, ... hoặc "Sale tự tìm"
+  assignedToId   String?
+  assignedTo     User?            @relation("LeadSale", fields: [assignedToId], references: [id])
+  assignedAt     DateTime?
+  status         LeadStatus       @default(NEW)
+  need           String? // nhu cầu / kết quả tư vấn
+  nextAction     String?
+  nextActionDate DateTime?        @db.Date
+  note           String?
+  studentId      String?
+  student        Student?         @relation(fields: [studentId], references: [id])
+  createdById    String
+  createdBy      User             @relation("LeadCreator", fields: [createdById], references: [id])
+  createdAt      DateTime         @default(now())
+  contacts       LeadContact[]
+  waitlist       WaitlistEntry[]
+
+  @@unique([batchId, seq])
+  @@index([assignedToId, status])
+  @@index([parentPhone])
+  @@index([studentPhone])
+}
+
+model LeadContact {
+  id      String   @id @default(cuid())
+  leadId  String
+  lead    Lead     @relation(fields: [leadId], references: [id], onDelete: Cascade)
+  at      DateTime
+  userId  String
+  user    User     @relation(fields: [userId], references: [id])
+  channel String // Điện thoại, Zalo, Facebook, Trực tiếp
+  content String
+  result  String?
+
+  @@index([leadId, at])
+}
+
+enum WaitStatus {
+  WAITING
+  PLACED
+  CANCELLED
+}
+
+/// Danh sách chờ lớp: sale chốt khóa cho một hồ sơ.
+model WaitlistEntry {
+  id            String      @id @default(cuid())
+  leadId        String
+  lead          Lead        @relation(fields: [leadId], references: [id], onDelete: Cascade)
+  courseId      String
+  course        Course      @relation(fields: [courseId], references: [id])
+  saleId        String
+  sale          User        @relation("WaitSale", fields: [saleId], references: [id])
+  addedAt       DateTime    @db.Date
+  preferredTime String?
+  status        WaitStatus  @default(WAITING)
+  classId       String?
+  class         Class?      @relation(fields: [classId], references: [id])
+  enrollmentId  String?
+  enrollment    Enrollment? @relation(fields: [enrollmentId], references: [id])
+  placedAt      DateTime?   @db.Date
+  placedById    String?
+  cancelReason  String?
+  note          String?
+
+  @@index([courseId, status])
+  @@index([saleId, status])
 }

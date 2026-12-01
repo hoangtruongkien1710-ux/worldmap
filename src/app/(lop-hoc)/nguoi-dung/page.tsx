@@ -16,12 +16,14 @@ const ROLE_CLS: Record<string, string> = {
   MANAGER: "bg-indigo-50 text-indigo-700",
   ACCOUNTANT: "bg-emerald-50 text-emerald-700",
   TEACHER: "bg-sky-50 text-sky-700",
+  SALE: "bg-orange-50 text-orange-700",
 };
 const ROLE_NOTE: Record<string, string> = {
   ADMIN: "Toàn quyền, vào được cả Lớp học và Kế toán",
   MANAGER: "Quản lý lớp, học viên, học phí; không vào Kế toán",
   ACCOUNTANT: "Thu học phí, công nợ và toàn bộ Kế toán",
   TEACHER: "Chỉ thấy lớp mình dạy, điểm danh và nhận xét",
+  SALE: "Chỉ vào mục Tuyển sinh: gọi tư vấn, chốt khóa, thêm học viên chờ lớp",
 };
 
 export default async function Page() {
@@ -104,7 +106,7 @@ export default async function Page() {
   );
 }
 
-function UserFields({ u }: { u?: { username: string; fullName: string; role: string; phone: string | null } }) {
+function UserFields({ u }: { u?: { username: string; fullName: string; role: string; phone: string | null; shortName: string | null } }) {
   return (
     <>
       <Grid>
@@ -121,6 +123,7 @@ function UserFields({ u }: { u?: { username: string; fullName: string; role: str
         </Field>
         <Field label="Điện thoại"><input name="phone" defaultValue={u?.phone ?? ""} inputMode="tel" className="input" /></Field>
       </Grid>
+      <Field label="Tên ngắn (cho sale)" hint="Hiện ở cột sale trên bảng sĩ số, VD: Thủy, Đạt béo"><input name="shortName" defaultValue={u?.shortName ?? ""} maxLength={20} className="input" /></Field>
     </>
   );
 }

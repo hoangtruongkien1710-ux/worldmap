@@ -37,6 +37,9 @@ export default async function Page({ params }: { params: Promise<{ code: string 
   // Giáo viên chỉ xem được học viên trong lớp mình dạy.
   if (user.role === "TEACHER" && !s.enrollments.some((e) => e.class.teacherId === user.id)) notFound();
   const showMoney = can(user.role, "tuition.view");
+  const leads = can(user.role, "lead.view")
+    ? await db.lead.findMany({ where: { studentId: s.id }, include: { assignedTo: true, batch: { include: { importedBy: true } }, waitlist: { where: { status: "PLACED" }, include: { course: true, class: true } } } })
+    : [];
   const invoices = showMoney ? await loadInvoices({ studentId: s.id }) : [];
   const att = user.role === "TEACHER" ? s.attendance.filter((a) => a.session.class.teacherId === user.id) : s.attendance;
   const count = (st: string) => att.filter((a) => a.status === st).length;
@@ -90,6 +93,22 @@ export default async function Page({ params }: { params: Promise<{ code: string 
           </div>
         )}
       </div>
+
+      {leads.length > 0 && (
+        <section className="card mb-6 p-5">
+          <h2 className="mb-3 text-lg font-bold">Nguồn data &amp; sale tư vấn</h2>
+          <div className="grid gap-4 md:grid-cols-2">
+            {leads.map((l) => (
+              <div key={l.id} className="rounded-xl border border-slate-200 p-3 text-sm">
+                <div>Sale phụ trách: <b>{l.assignedTo ? l.assignedTo.shortName ?? l.assignedTo.fullName : "Chưa giao"}</b> · hồ sơ <Link className="font-semibold text-brand-700 hover:underline" href={`/tuyen-sinh/${l.code}`}>{l.code}</Link></div>
+                <div>Nguồn: {l.source}{l.batch ? ` · đợt “${l.batch.source}”` : ""}</div>
+                {l.batch && <div className="text-slate-600">Nhập {l.batch.importedAt.toLocaleString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh" })} bởi {l.batch.importedBy.fullName}</div>}
+                {l.waitlist.map((w) => <div key={w.id} className="text-emerald-700">Chốt khóa {w.course.code} ngày {fmtDate(w.addedAt.toISOString().slice(0, 10))} → vào lớp {w.class?.code} ngày {w.placedAt ? fmtDate(w.placedAt.toISOString().slice(0, 10)) : "—"}</div>)}
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
 
       <div className="grid gap-6 lg:grid-cols-2">
         <section className="card p-5">
