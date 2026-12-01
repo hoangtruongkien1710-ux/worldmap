@@ -13,6 +13,6 @@ export const LEAD_HEAD = ["STT", "Ngày đăng ký", "Họ tên học sinh", "Ng
 export function leadTemplate(): Sheet[] {
   return [{
     name: "Học sinh đăng ký", widths: [6, 14, 24, 12, 11, 22, 28, 14, 24, 12, 14, 20, 14, 14], headerRows: [1], freeze: 1,
-    rows: [LEAD_HEAD, [1, "2026-12-01", "Nguyễn Văn A (ví dụ, xóa dòng này)", "2012-05-20", "Nam", "THCS Nguyễn Du", "Quận 1, TP.HCM", "0901234567", "Nguyễn Thị B", "Mẹ", "0912345678", "HSK 1", "Facebook", ""]],
+    rows: [LEAD_HEAD, [1, "01/12/2026", "Nguyễn Văn A (ví dụ, xóa dòng này)", "20/05/2012", "Nam", "THCS Nguyễn Du", "Quận 1, TP.HCM", "0901234567", "Nguyễn Thị B", "Mẹ", "0912345678", "HSK 1", "Facebook", ""]],
   }];
 }
