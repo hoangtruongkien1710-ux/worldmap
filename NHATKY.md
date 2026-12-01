@@ -24,3 +24,4 @@
 - 2026-12-01: Học viên đã chốt: thêm bộ lọc Lớp học (danh sách lớp thu hẹp theo khóa đang lọc).
 - 2026-12-01: Cài đặt: thẻ Khóa học hiện danh sách khóa (mã, giá niêm yết); thẻ Lớp học hiện danh sách lớp đang mở (mã, khóa, khai giảng, sĩ số).
 - 2026-12-01: Bộ lọc: bỏ nút Lọc, thay bằng nút Bỏ lọc nhỏ (mờ khi chưa lọc); đổi ngày/chọn ô là lọc ngay, ô chữ bấm Enter; Hồ sơ nhân sự dùng chung bộ lọc.
+- 2026-12-01: Xếp lớp ngay trong hồ sơ tư vấn (khóa đang chờ) và trên từng dòng Học viên đã chốt, không cần vào Bảng sĩ số; nhãn khóa chờ đổi thành 'Chờ xếp lớp'.

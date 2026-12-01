@@ -11,6 +11,7 @@ import { can } from "@/lib/auth/permissions";
 import { fmtDate } from "@/lib/dates";
 import { EntryPay } from "@/components/tuyen-sinh/entry-pay";
 import { loadEntryPays, loadPayAccounts } from "@/lib/leads/pay";
+import { PlaceButton, loadPlaceClasses } from "@/components/tuyen-sinh/place-button";
 import { CHANNELS, LEAD_STATUS, STATUS_CLS, STATUS_LABEL } from "@/lib/leads/constants";
 import { cancelWaitlist, closeCourse, logContact, reassignLead, updateLead } from "@/lib/actions/leads";
 
@@ -45,6 +46,7 @@ export default async function Page({ params }: { params: Promise<{ code: string 
   const pays = await loadEntryPays(l.waitlist.map((w) => ({ id: w.id, fee: w.fee, course: w.course, lead: l })));
   const accounts = canCollect ? await loadPayAccounts() : [];
   const hasActive = l.waitlist.some((w) => w.status !== "CANCELLED");
+  const placeClasses = manage ? await loadPlaceClasses(l.waitlist.filter((w) => w.status === "WAITING").map((w) => w.courseId)) : [];
 
   return (
     <>
@@ -160,7 +162,7 @@ export default async function Page({ params }: { params: Promise<{ code: string 
               {l.waitlist.map((w) => (
                 <div key={w.id} className={clsx("rounded-xl border p-3.5", w.status === "CANCELLED" ? "border-slate-200 bg-slate-50 text-slate-400" : w.status === "PLACED" ? "border-emerald-200 bg-emerald-50/60" : "border-amber-200 bg-amber-50/60")}>
                   <div className="flex items-start justify-between gap-2"><div className="font-bold leading-snug">{w.course.name}</div>
-                    {w.status === "WAITING" && <span className="badge bg-amber-100 text-amber-800">Chưa đóng tiền</span>}{w.status === "PLACED" && <span className="badge bg-emerald-100 text-emerald-800">Đã vào lớp</span>}{w.status === "CANCELLED" && <span className="badge bg-slate-200 text-slate-600">Đã hủy</span>}</div>
+                    {w.status === "WAITING" && <span className="badge bg-amber-100 text-amber-800">Chờ xếp lớp</span>}{w.status === "PLACED" && <span className="badge bg-emerald-100 text-emerald-800">Đã vào lớp</span>}{w.status === "CANCELLED" && <span className="badge bg-slate-200 text-slate-600">Đã hủy</span>}</div>
                   <div className="mt-1.5 text-xs leading-relaxed text-slate-500">Chốt {day(w.addedAt)} · sale {sn(w.sale)}{w.preferredTime ? ` · ${w.preferredTime}` : ""}<br />Học phí chốt: <b className="text-slate-700">{w.fee.toLocaleString("vi-VN")} đ</b></div>
                   {w.status !== "CANCELLED" && (() => { const pi = pays.get(w.id)!, rem = w.fee - pi.paid; return (
                     <div className="mt-2 flex flex-wrap items-center justify-between gap-2 rounded-lg bg-white/70 px-2.5 py-2 text-xs ring-1 ring-slate-200">
@@ -169,11 +171,11 @@ export default async function Page({ params }: { params: Promise<{ code: string 
                     </div>); })()}
                   {w.status === "PLACED" && <div className="mt-2 text-emerald-700">Lớp <Link className="font-bold underline" href={`/lop-hoc/${w.class?.code}`}>{w.class?.code}</Link> · vào ngày {day(w.placedAt)}</div>}
                   {w.status === "CANCELLED" && <div className="mt-1 text-xs">Lý do hủy: {w.cancelReason}</div>}
-                  {manage && w.status === "WAITING" && <div className="mt-2"><ModalButton label="Hủy chờ" icon={<X size={14} />} title="Hủy chờ lớp" size="sm" variant="link"><ActionForm action={cancelWaitlist.bind(null, w.id)} danger submitLabel="Hủy chờ"><Field label="Lý do"><input name="reason" required className="input" /></Field></ActionForm></ModalButton></div>}
+                  {manage && w.status === "WAITING" && <div className="mt-2 flex flex-wrap items-center gap-3"><PlaceButton entryId={w.id} courseId={w.courseId} studentName={l.studentName} courseName={w.course.name} classes={placeClasses} /><ModalButton label="Hủy chờ" icon={<X size={14} />} title="Hủy chờ lớp" size="sm" variant="link"><ActionForm action={cancelWaitlist.bind(null, w.id)} danger submitLabel="Hủy chờ"><Field label="Lý do"><input name="reason" required className="input" /></Field></ActionForm></ModalButton></div>}
                 </div>
               ))}
               {l.student && <div className="border-t border-slate-100 pt-3">Hồ sơ học viên: <Link className="font-semibold text-brand-700 hover:underline" href={`/hoc-sinh/${l.student.code}`}>{l.student.code} · {l.student.fullName}</Link></div>}
-              {hasActive && !l.student && <div className="text-xs text-slate-500">Khi học viên đóng tiền, admin xếp lớp và hồ sơ học viên được tạo.</div>}
+              {hasActive && !l.student && <div className="text-xs text-slate-500">Bấm "Xếp lớp" ở khóa đang chờ để đưa học viên vào lớp; hồ sơ học viên sẽ được tạo tự động.</div>}
             </div>
           </section>
         </div>
