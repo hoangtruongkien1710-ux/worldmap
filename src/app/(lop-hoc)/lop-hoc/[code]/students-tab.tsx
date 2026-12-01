@@ -104,7 +104,7 @@ export async function StudentsTab({ cls, sp, manage, canStudent, showMoney, tuit
                       </div>
                     ) : <span className="text-xs text-slate-400">Chưa có buổi</span>}
                   </td>
-                  {showMoney && <td className="whitespace-nowrap px-3 py-2.5 text-right">{d > 0 ? <b className="text-rose-600">{money(d)}</b> : <span className="text-slate-400">—</span>}</td>}
+                  {showMoney && <td className="whitespace-nowrap px-3 py-2.5 text-right">{d > 0 ? <Link href={`/tuyen-sinh/da-chot?hv=${encodeURIComponent(s.code)}`} title="Thu học phí" className="font-bold text-rose-600 underline hover:opacity-80">{money(d)}</Link> : <span className="text-slate-400">—</span>}</td>}
                   <td className="px-3 py-2.5"><span className={clsx("badge", e.status === "ACTIVE" ? "bg-green-50 text-green-700" : "bg-slate-100 text-slate-500")}>{e.status === "ACTIVE" ? "Đang học" : "Đã nghỉ"}</span></td>
                   <td className="px-2 py-2.5">
                     {manage && (

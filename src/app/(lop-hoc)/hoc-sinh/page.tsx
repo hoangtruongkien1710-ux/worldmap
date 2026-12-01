@@ -96,7 +96,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Sea
       <PageHeader title="Học viên" subtitle={`${students.length} học viên ${unassigned ? "chưa xếp lớp" : status === "ACTIVE" ? "đang học" : status === "LEFT" ? "đã nghỉ / kết thúc khóa" : ""}${cls ? ` · lớp ${cls.name}` : ""}`}
         actions={manage && <Link href="/tuyen-sinh" className="btn btn-primary"><Plus size={16} />Thêm từ Tuyển sinh</Link>} />
 
-      <FilterForm action="/hoc-sinh" resetHref="/hoc-sinh" active={filtered}>
+      <FilterForm action="/hoc-sinh" resetHref="/hoc-sinh" active={filtered} remember>
         <label className="col-span-2 block min-w-0">
           <span className="mb-1 block text-xs font-semibold text-slate-500">Tìm học viên</span>
           <input name="q" defaultValue={sp.q} placeholder="Tên, mã HV, tên hoặc SĐT phụ huynh" className="input w-full" />
@@ -200,8 +200,9 @@ export default async function Page({ searchParams }: { searchParams: Promise<Sea
                     </td>
                     {showMoney && <td className="whitespace-nowrap px-4 py-2.5 text-right">{(() => {
                       const st = feeState(s.id);
-                      if (st === "chua-dong") return <span className="inline-flex flex-col items-end gap-0.5"><span className="badge bg-rose-50 text-rose-700">Chưa đóng học phí</span><b className="text-xs text-rose-600">{money(d)}</b></span>;
-                      if (st === "con-no") return <span className="inline-flex flex-col items-end gap-0.5"><span className="badge bg-amber-50 text-amber-700">Còn nợ</span><b className="text-xs text-rose-600">{money(d)}</b></span>;
+                      const pay = `/tuyen-sinh/da-chot?hv=${encodeURIComponent(s.code)}`;
+                      if (st === "chua-dong") return <Link href={pay} title="Thu học phí" className="inline-flex flex-col items-end gap-0.5 hover:opacity-80"><span className="badge bg-rose-50 text-rose-700">Chưa đóng học phí</span><b className="text-xs text-rose-600 underline">{money(d)}</b></Link>;
+                      if (st === "con-no") return <Link href={pay} title="Thu học phí" className="inline-flex flex-col items-end gap-0.5 hover:opacity-80"><span className="badge bg-amber-50 text-amber-700">Còn nợ</span><b className="text-xs text-rose-600 underline">{money(d)}</b></Link>;
                       if (st === "du") return <span className="badge bg-green-50 text-green-700">Đã đóng đủ</span>;
                       return <span className="text-slate-400">—</span>;
                     })()}</td>}

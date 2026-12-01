@@ -128,7 +128,7 @@ async function ClassList({ programs, sp, teacherId, showPrice, options }: {
 
   return (
     <>
-      <FilterForm action="/lop-hoc" resetHref="/lop-hoc" active={filtered}>
+      <FilterForm action="/lop-hoc" resetHref="/lop-hoc" active={filtered} remember>
         <label className="col-span-2 block min-w-0 sm:col-span-1">
           <span className="mb-1 block text-xs font-semibold text-slate-500">Tìm lớp</span>
           <input name="q" defaultValue={sp.q} placeholder="Tên hoặc mã lớp" className="input w-full" />
@@ -244,7 +244,7 @@ async function ClassList({ programs, sp, teacherId, showPrice, options }: {
                   </div>
                 )}
                 {showPrice && fee && (
-                  <Link href={`/lop-hoc/${c.code}`} className={clsx("mt-3 block rounded-xl px-3 py-2 text-[13px] ring-1 transition hover:brightness-95", fee.remain ? "bg-rose-50 ring-rose-100" : "bg-emerald-50 ring-emerald-100")}>
+                  <Link href={fee.remain ? `/tuyen-sinh/da-chot?lop=${encodeURIComponent(c.code)}` : `/lop-hoc/${c.code}`} title={fee.remain ? "Thu học phí học viên của lớp" : undefined} className={clsx("mt-3 block rounded-xl px-3 py-2 text-[13px] ring-1 transition hover:brightness-95", fee.remain ? "bg-rose-50 ring-rose-100" : "bg-emerald-50 ring-emerald-100")}>
                     <div className="flex items-center justify-between gap-2">
                       <span className={fee.remain ? "font-semibold text-rose-700" : "font-semibold text-emerald-700"}>{fee.remain ? `Chưa thu ${money(fee.remain)}` : fee.due ? "Đã thu đủ học phí" : "Chưa phát sinh học phí"}</span>
                       {fee.remain > 0 && <span className="text-xs text-rose-600">{fee.debtors} học viên</span>}

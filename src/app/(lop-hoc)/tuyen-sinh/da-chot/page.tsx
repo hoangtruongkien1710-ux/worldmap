@@ -4,7 +4,8 @@ import type { Prisma } from "@prisma/client";
 import { PageHeader } from "@/components/layout/app-shell";
 import { FilterForm, FilterSelect } from "@/components/classes/filter-form";
 import { db } from "@/lib/db";
-import { guardPage } from "@/lib/auth/session";
+import { requireUser } from "@/lib/auth/session";
+import { redirect } from "next/navigation";
 import { fmtDate } from "@/lib/dates";
 import { paidByEntry } from "@/lib/leads/board";
 import { can } from "@/lib/auth/permissions";
@@ -15,20 +16,23 @@ import { PlaceButton, loadPlaceClasses } from "@/components/tuyen-sinh/place-but
 export const metadata = { title: "Học viên đã chốt" };
 export const dynamic = "force-dynamic";
 
-type Search = { q?: string; sale?: string; tt?: string; kh?: string; lop?: string };
+type Search = { q?: string; sale?: string; tt?: string; kh?: string; lop?: string; hv?: string };
 const n = (v: number) => v.toLocaleString("vi-VN");
 
 export default async function Page({ searchParams }: { searchParams: Promise<Search> }) {
-  const user = await guardPage("lead.view");
+  // Kế toán không xem data tuyển sinh nhưng được vào đây để thu học phí (link từ Học viên / Lớp học).
+  const user = await requireUser();
+  if (!can(user.role, "lead.view") && !can(user.role, "tuition.collect")) redirect("/?loi=khong-co-quyen");
   const sp = await searchParams;
   const isSale = user.role === "SALE";
-  const saleKey = sp.sale ?? (isSale ? user.id : "");
+  const saleKey = sp.hv ? "" : sp.sale ?? (isSale ? user.id : "");
   const q = sp.q?.trim();
   const where: Prisma.WaitlistEntryWhereInput = {
     status: sp.tt === "cho" ? "WAITING" : sp.tt === "lop" ? "PLACED" : { in: ["WAITING", "PLACED"] },
     ...(saleKey ? { saleId: saleKey } : {}),
     ...(sp.kh ? { course: { code: sp.kh } } : {}),
     ...(sp.lop ? { class: { code: sp.lop } } : {}),
+    ...(sp.hv ? { AND: [{ lead: { student: { code: sp.hv } } }] } : {}),
     ...(q ? { lead: { OR: [{ studentName: { contains: q, mode: "insensitive" } }, { studentPhone: { contains: q } }, { parentPhone: { contains: q } }, { code: { contains: q, mode: "insensitive" } }] } } : {}),
   };
   const [entries, sales, courses, classes] = await Promise.all([
@@ -47,13 +51,18 @@ export default async function Page({ searchParams }: { searchParams: Promise<Sea
   return (
     <>
       <PageHeader title="Học viên đã chốt khóa" subtitle={isSale && saleKey === user.id ? "Học viên của bạn: đã đóng tiền chưa, đã vào lớp nào" : "Học viên các sale đã chốt khóa, tình trạng đóng tiền và lớp"} />
-      <FilterForm action="/tuyen-sinh/da-chot" resetHref={isSale ? "/tuyen-sinh/da-chot" : "/tuyen-sinh/da-chot"} active={!!(sp.q || sp.tt || sp.kh || sp.lop || (sp.sale && sp.sale !== (isSale ? user.id : "")))} className="card mb-4 grid grid-cols-2 gap-3 p-3 sm:grid-cols-3 lg:grid-cols-5">
+      <FilterForm action="/tuyen-sinh/da-chot" resetHref={isSale ? "/tuyen-sinh/da-chot" : "/tuyen-sinh/da-chot"} active={!!(sp.hv || sp.q || sp.tt || sp.kh || sp.lop || (sp.sale && sp.sale !== (isSale ? user.id : "")))} className="card mb-4 grid grid-cols-2 gap-3 p-3 sm:grid-cols-3 lg:grid-cols-5">
         <label className="col-span-2 block sm:col-span-1"><span className="mb-1 block text-xs font-semibold text-slate-500">Tìm tên / SĐT / mã</span><input name="q" defaultValue={sp.q} className="input w-full" /></label>
         <FilterSelect label="Sale" name="sale" value={saleKey}><option value="">Tất cả</option>{sales.map((s) => <option key={s.id} value={s.id}>{sn(s)}</option>)}</FilterSelect>
         <FilterSelect label="Tình trạng" name="tt" value={sp.tt}><option value="">Tất cả</option><option value="cho">Chờ đóng tiền / chờ xếp lớp</option><option value="lop">Đã vào lớp</option></FilterSelect>
         <FilterSelect label="Khóa học" name="kh" value={sp.kh}><option value="">Tất cả</option>{courses.map((c) => <option key={c.code} value={c.code}>{c.name}</option>)}</FilterSelect>
         <FilterSelect label="Lớp học" name="lop" value={sp.lop}><option value="">Tất cả</option>{classes.map((c) => <option key={c.code} value={c.code}>{c.code}</option>)}</FilterSelect>
       </FilterForm>
+      {sp.hv && <div className="mb-4 flex flex-wrap items-center gap-3 rounded-xl bg-brand-50 px-4 py-2.5 text-sm text-brand-800 ring-1 ring-brand-100">
+        <span>Đang xem riêng học viên <b>{entries[0]?.lead.studentName ?? sp.hv}</b> ({sp.hv}) để thu học phí.</span>
+        <Link href={`/hoc-sinh/${encodeURIComponent(sp.hv)}`} className="font-semibold underline">Hồ sơ học viên</Link>
+        <Link href="/tuyen-sinh/da-chot" className="font-semibold underline">Xem tất cả</Link>
+      </div>}
       <div className="mb-4 grid grid-cols-2 gap-3 lg:grid-cols-4">
         {stat("Số học viên", String(entries.length))}{stat("Học phí đã chốt", n(dt))}{stat("Đã đóng", n(paid), "text-emerald-700")}{stat("Còn nợ", n(dt - paid), dt - paid > 0 ? "text-rose-600" : "text-emerald-700")}
       </div>

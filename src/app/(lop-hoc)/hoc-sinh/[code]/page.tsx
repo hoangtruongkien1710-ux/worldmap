@@ -79,7 +79,7 @@ export default async function Page({ params }: { params: Promise<{ code: string 
         {showMoney && (
           <div className="card p-4">
             <div className="mb-1 flex items-center gap-2 text-sm font-semibold text-slate-500"><Wallet size={15} /> Học phí</div>
-            <div className={`text-xl font-extrabold ${due - paid > 0 ? "text-rose-600" : "text-emerald-700"}`}>{due - paid > 0 ? `Còn nợ ${money(due - paid)}` : "Đã đóng đủ"}</div>
+            <div className={`text-xl font-extrabold ${due - paid > 0 ? "text-rose-600" : "text-emerald-700"}`}>{due - paid > 0 ? <Link href={`/tuyen-sinh/da-chot?hv=${encodeURIComponent(s.code)}`} title="Thu học phí" className="underline hover:opacity-80">Còn nợ {money(due - paid)}</Link> : "Đã đóng đủ"}</div>
             <div className="text-xs text-slate-500">Phải thu {money(due)} · đã thu {money(paid)}</div>
           </div>
         )}

@@ -3,11 +3,21 @@
 import { useEffect, useRef, useState } from "react";
 import clsx from "clsx";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { ChevronDown, RotateCcw, SlidersHorizontal } from "lucide-react";
 
 /** Form lọc dạng GET: đổi dropdown/ngày là lọc ngay; ô chữ thì gõ xong bấm Enter. Không có nút Lọc, chỉ có nút Bỏ lọc nhỏ. */
-export function FilterForm({ action, children, resetHref, active, className }: { action: string; children: React.ReactNode; resetHref: string; active: boolean; className?: string }) {
+export function FilterForm({ action, children, resetHref, active, className, remember }: { action: string; children: React.ReactNode; resetHref: string; active: boolean; className?: string; remember?: boolean }) {
   const ref = useRef<HTMLFormElement>(null);
+  const router = useRouter();
+  const key = `loc:${action}`;
+  // remember: nhớ bộ lọc lần trước (trên máy này). Vào lại trang không có điều kiện lọc thì tự áp lại; bấm Bỏ lọc thì quên.
+  useEffect(() => {
+    if (!remember) return;
+    const cur = window.location.search;
+    if (cur) localStorage.setItem(key, cur);
+    else { const saved = localStorage.getItem(key); if (saved) router.replace(action + saved); }
+  });
   const [open, setOpen] = useState(true);
   // Màn hình nhỏ (điện thoại, laptop bé): mặc định thu nhỏ để danh sách không bị che.
   useEffect(() => { if (window.matchMedia("(max-width: 1023px), (max-height: 760px)").matches) setOpen(false); }, []);
@@ -26,7 +36,7 @@ export function FilterForm({ action, children, resetHref, active, className }: {
       {/* Nút ẩn để bấm Enter trong ô chữ vẫn lọc được */}
       <button type="submit" hidden aria-hidden tabIndex={-1} />
       <div className="flex items-end">
-        <Link href={resetHref} className={clsx("btn !px-2.5 !py-1.5 text-xs", !active && "pointer-events-none opacity-40")} aria-disabled={!active} title="Bỏ lọc"><RotateCcw size={13} /> Bỏ lọc</Link>
+        <Link href={resetHref} onClick={() => remember && localStorage.removeItem(key)} className={clsx("btn !px-2.5 !py-1.5 text-xs", !active && "pointer-events-none opacity-40")} aria-disabled={!active} title="Bỏ lọc"><RotateCcw size={13} /> Bỏ lọc</Link>
       </div>
     </form>
     </div>
