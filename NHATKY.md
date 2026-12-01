@@ -21,3 +21,4 @@
 - 2026-12-01: Sale nhập Excel học viên chờ lớp (xem trước, chuẩn hóa, cảnh báo + hướng dẫn sửa; sale chăm sóc mặc định = người nhập); cột Họ tên cố định nền đặc.
 - 2026-12-01: Học phí/công nợ theo hồ sơ ngay trong Tuyển sinh (nút Thu); bỏ menu Tài chính và mục Đối tượng; khóa/lớp chỉ tạo ở Cài đặt; học viên chỉ từ Tuyển sinh; mock data tạo lại từ Tuyển sinh; sửa lỗi 404 khóa có dấu cách.
 - 2026-12-01: Bỏ thanh tab ngang ở các trang Tuyển sinh (dùng menu dọc); thêm mục 'Đợt nhập & chia data' vào menu dọc.
+- 2026-12-01: Học viên đã chốt: thêm bộ lọc Lớp học (danh sách lớp thu hẹp theo khóa đang lọc).

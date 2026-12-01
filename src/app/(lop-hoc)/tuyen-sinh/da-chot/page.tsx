@@ -14,7 +14,7 @@ import { loadEntryPays, loadPayAccounts } from "@/lib/leads/pay";
 export const metadata = { title: "Học viên đã chốt" };
 export const dynamic = "force-dynamic";
 
-type Search = { q?: string; sale?: string; tt?: string; kh?: string };
+type Search = { q?: string; sale?: string; tt?: string; kh?: string; lop?: string };
 const n = (v: number) => v.toLocaleString("vi-VN");
 
 export default async function Page({ searchParams }: { searchParams: Promise<Search> }) {
@@ -27,12 +27,14 @@ export default async function Page({ searchParams }: { searchParams: Promise<Sea
     status: sp.tt === "cho" ? "WAITING" : sp.tt === "lop" ? "PLACED" : { in: ["WAITING", "PLACED"] },
     ...(saleKey ? { saleId: saleKey } : {}),
     ...(sp.kh ? { course: { code: sp.kh } } : {}),
+    ...(sp.lop ? { class: { code: sp.lop } } : {}),
     ...(q ? { lead: { OR: [{ studentName: { contains: q, mode: "insensitive" } }, { studentPhone: { contains: q } }, { parentPhone: { contains: q } }, { code: { contains: q, mode: "insensitive" } }] } } : {}),
   };
-  const [entries, sales, courses] = await Promise.all([
+  const [entries, sales, courses, classes] = await Promise.all([
     db.waitlistEntry.findMany({ where, orderBy: { addedAt: "desc" }, take: 300, include: { lead: { select: { code: true, studentName: true, studentId: true, student: { select: { code: true } } } }, course: { select: { code: true, name: true } }, class: { select: { code: true } }, sale: { select: { fullName: true, shortName: true } } } }),
     db.user.findMany({ where: { role: "SALE", active: true }, orderBy: { shortName: "asc" }, select: { id: true, fullName: true, shortName: true } }),
     db.course.findMany({ where: { active: true }, orderBy: [{ program: { order: "asc" } }, { order: "asc" }], select: { code: true, name: true } }),
+    db.class.findMany({ where: { waitlist: { some: {} }, ...(sp.kh ? { course: { code: sp.kh } } : {}) }, orderBy: { code: "asc" }, select: { code: true } }),
   ]);
   const money = await paidByEntry(entries);
   const canCollect = can(user.role, "tuition.collect");
@@ -43,11 +45,12 @@ export default async function Page({ searchParams }: { searchParams: Promise<Sea
   return (
     <>
       <PageHeader title="Học viên đã chốt khóa" subtitle={isSale && saleKey === user.id ? "Học viên của bạn: đã đóng tiền chưa, đã vào lớp nào" : "Học viên các sale đã chốt khóa, tình trạng đóng tiền và lớp"} />
-      <FilterForm action="/tuyen-sinh/da-chot" resetHref={isSale ? "/tuyen-sinh/da-chot" : "/tuyen-sinh/da-chot"} active={!!(sp.q || sp.tt || sp.kh || (sp.sale && sp.sale !== (isSale ? user.id : "")))} className="card mb-4 grid grid-cols-2 gap-3 p-3 sm:grid-cols-3 lg:grid-cols-5">
+      <FilterForm action="/tuyen-sinh/da-chot" resetHref={isSale ? "/tuyen-sinh/da-chot" : "/tuyen-sinh/da-chot"} active={!!(sp.q || sp.tt || sp.kh || sp.lop || (sp.sale && sp.sale !== (isSale ? user.id : "")))} className="card mb-4 grid grid-cols-2 gap-3 p-3 sm:grid-cols-3 lg:grid-cols-5">
         <label className="col-span-2 block sm:col-span-1"><span className="mb-1 block text-xs font-semibold text-slate-500">Tìm tên / SĐT / mã</span><input name="q" defaultValue={sp.q} className="input w-full" /></label>
         <FilterSelect label="Sale" name="sale" value={saleKey}><option value="">Tất cả</option>{sales.map((s) => <option key={s.id} value={s.id}>{sn(s)}</option>)}</FilterSelect>
         <FilterSelect label="Tình trạng" name="tt" value={sp.tt}><option value="">Tất cả</option><option value="cho">Chờ đóng tiền / chờ xếp lớp</option><option value="lop">Đã vào lớp</option></FilterSelect>
         <FilterSelect label="Khóa học" name="kh" value={sp.kh}><option value="">Tất cả</option>{courses.map((c) => <option key={c.code} value={c.code}>{c.name}</option>)}</FilterSelect>
+        <FilterSelect label="Lớp học" name="lop" value={sp.lop}><option value="">Tất cả</option>{classes.map((c) => <option key={c.code} value={c.code}>{c.code}</option>)}</FilterSelect>
       </FilterForm>
       <div className="mb-4 grid grid-cols-2 gap-3 lg:grid-cols-4">
         {stat("Số học viên", String(entries.length))}{stat("Học phí đã chốt", n(dt))}{stat("Đã đóng", n(paid), "text-emerald-700")}{stat("Còn nợ", n(dt - paid), dt - paid > 0 ? "text-rose-600" : "text-emerald-700")}
