@@ -10,7 +10,7 @@ import { planSessions } from "../src/lib/schedule/generate";
 import { addDays, todayVN, toDate } from "../src/lib/dates";
 import { seedAccounting } from "./seed-accounting";
 import { seedReportExtras } from "./seed-reports";
-import { seedLeads } from "./seed-leads";
+import { seedLeads, seedLeadsPlacement } from "./seed-leads";
 
 const db = new PrismaClient();
 
@@ -378,6 +378,7 @@ async function main() {
   await seedAccounting(db, rand, today);
   await seedReportExtras(db, rand, today);
   await seedLeads(db, rand, today, hash, branch.id);
+  await seedLeadsPlacement(db, rand, today);
 
   const counts = {
     programs: await db.program.count(),

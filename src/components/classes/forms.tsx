@@ -22,10 +22,10 @@ export function ClassFields({ o, c }: { o: ClassOptions; c?: ClassValue }) {
   return (
     <>
       <Grid>
-        <Field label="Mã lớp" hint={c ? "Không đổi được mã lớp" : "VD: HSK1-2612"}>
-          <input name="code" defaultValue={c?.code} disabled={!!c} required={!c} className="input uppercase" />
+        <Field label="Mã lớp" hint={c ? "Không đổi được mã lớp" : "Để trống: tự tạo dạng HSK1-2612-01"}>
+          <input name="code" defaultValue={c?.code} disabled={!!c} placeholder="Tự tạo" className="input uppercase" />
         </Field>
-        <Field label="Tên lớp"><input name="name" defaultValue={c?.name} required className="input" placeholder="VD: HSK 1 – K2612" /></Field>
+        <Field label="Tên lớp" hint={c ? undefined : "Để trống: tự đặt theo khóa"}><input name="name" defaultValue={c?.name} required={!!c} className="input" placeholder="Tự đặt" /></Field>
       </Grid>
       <Field label="Khóa học" hint="Lớp theo buổi (IELTS 1-1) tính tiền theo số buổi đã học">
         <select name="courseId" defaultValue={c?.courseId ?? ""} required className="input">

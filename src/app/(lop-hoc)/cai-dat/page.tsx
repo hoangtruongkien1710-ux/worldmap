@@ -105,7 +105,6 @@ export default async function Page() {
 
         <Card icon={<Tags size={18} />} title="Danh mục" tone="text-violet-600 bg-violet-50">
           <List title="Chương trình" kind="program" items={programs.map((p) => ({ id: p.id, name: p.name, color: p.color, note: `${p._count.courses} khóa` }))} />
-          <List title="Môn học" kind="subject" items={subjects.map((x) => ({ id: x.id, name: x.name, note: `${x._count.classes} lớp` }))} />
           <List title="Đối tượng học viên" kind="grade" items={grades.map((g) => ({ id: g.id, name: g.name, order: g.order, note: `${g._count.students} học viên` }))} />
         </Card>
       </div>

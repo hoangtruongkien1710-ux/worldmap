@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { PageHeader } from "@/components/layout/app-shell";
-import { Tabs } from "@/components/accounting/ui";
+import { TsTabs } from "@/components/tuyen-sinh/tabs";
 import { db } from "@/lib/db";
 import { guardPage } from "@/lib/auth/session";
 import { can } from "@/lib/auth/permissions";
@@ -22,7 +22,7 @@ export default async function Page() {
   return (
     <>
       <PageHeader title="Đợt nhập data" subtitle="Mỗi đợt ghi rõ nguồn data, thời gian nhập và tài khoản nhập" />
-      <Tabs items={[{ href: "/tuyen-sinh", label: "Danh sách", active: false }, { href: "/tuyen-sinh/lich-su", label: "Đợt nhập & chia data", active: true }, { href: "/tuyen-sinh/si-so", label: "Bảng sĩ số", active: false }]} />
+      <TsTabs active="ls" />
       <div className="xl-wrap">
         <table className="xl min-w-[900px]">
           <thead><tr><th>Nguồn data</th><th>Thời gian nhập</th><th>Tài khoản nhập</th><th>File</th><th className="text-right">Hồ sơ</th><th className="text-right">Bỏ qua trùng</th><th>Đã chia</th><th /></tr></thead>

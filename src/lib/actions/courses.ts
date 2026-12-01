@@ -3,6 +3,7 @@
 import { db } from "@/lib/db";
 import { requirePermission } from "@/lib/auth/session";
 import type { ActionResult } from "@/components/ui/modal";
+import { nextCourseCode } from "@/lib/codes";
 import { audit, int, opt, req, run, str, UserError } from "./util";
 
 const PATHS = ["/lop-hoc"];
@@ -35,7 +36,7 @@ export async function createCourse(_: ActionResult, f: FormData) {
     const user = await requirePermission("class.manage");
     const data = readCourse(f);
     const last = await db.course.findFirst({ where: { programId: data.programId }, orderBy: { order: "desc" } });
-    const c = await db.course.create({ data: { ...data, code: req(f, "code", "mã khóa").toUpperCase(), order: (last?.order ?? 0) + 1 } });
+    const c = await db.course.create({ data: { ...data, code: str(f, "code").toUpperCase() || (await nextCourseCode(db, data.programId)), order: (last?.order ?? 0) + 1 } });
     await audit(user.id, "create", "Course", c.id);
     return `Đã thêm khóa ${c.name}.`;
   }, PATHS);

@@ -9,7 +9,7 @@ import { assignSeq, checkRanges, normPhone, parseLeads, type ParsedLead } from "
 import { LEAD_STATUS, SALE_OWN_SOURCE, type LeadStatusKey } from "@/lib/leads/constants";
 import { todayVN, toDate } from "@/lib/dates";
 import type { ActionResult } from "@/components/ui/modal";
-import { audit, day, opt, req, run, str, UserError } from "./util";
+import { audit, day, int, opt, req, run, str, UserError } from "./util";
 
 const PATHS = ["/tuyen-sinh", "/hoc-sinh", "/lop-hoc"];
 const MAX_MB = 5;
@@ -263,7 +263,9 @@ async function addWaitlist(leadId: string, saleId: string, f: FormData) {
   if (!course) throw new UserError("Chọn khóa học.", "courseId");
   const dup = await db.waitlistEntry.findFirst({ where: { leadId, courseId, status: { not: "CANCELLED" } } });
   if (dup) throw new UserError(`Hồ sơ này đã chốt khóa ${course.name} rồi.`, "courseId");
-  await db.waitlistEntry.create({ data: { leadId, courseId, saleId, addedAt: toDate(todayVN()), preferredTime: opt(f, "preferredTime"), note: opt(f, "note") } });
+  const fee = int(f, "fee") ?? course.listedPrice;
+  if (fee < 0) throw new UserError("Học phí không được âm.", "fee");
+  await db.waitlistEntry.create({ data: { leadId, courseId, saleId, addedAt: toDate(todayVN()), preferredTime: opt(f, "preferredTime"), fee, note: opt(f, "note") } });
   await db.lead.update({ where: { id: leadId }, data: { status: "REGISTERED" } });
   return course.name;
 }

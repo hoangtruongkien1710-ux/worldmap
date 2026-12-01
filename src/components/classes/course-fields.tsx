@@ -16,8 +16,8 @@ export function CourseFields({ programs, c }: { programs: { id: string; name: st
             {programs.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
           </select>
         </Field>
-        <Field label="Mã khóa" hint={c ? "Không đổi được mã" : "VD: HSK 4"}>
-          <input name="code" defaultValue={c?.code} disabled={!!c} required={!c} className="input" />
+        <Field label="Mã khóa" hint={c ? "Không đổi được mã" : "Để trống: tự tạo dạng HSK-05"}>
+          <input name="code" defaultValue={c?.code} disabled={!!c} placeholder="Tự tạo" className="input" />
         </Field>
         <Field label="Tên khóa"><input name="name" defaultValue={c?.name} required className="input" /></Field>
       </Grid>

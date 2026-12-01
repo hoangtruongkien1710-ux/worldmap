@@ -4,12 +4,13 @@ import { createContext, isValidElement, useActionState, useContext, useEffect, u
 import { createPortal } from "react-dom";
 import { useRouter } from "next/navigation";
 import clsx from "clsx";
-import { MoreVertical, X } from "lucide-react";
+import { Check, MoreVertical, X } from "lucide-react";
 
 export type ActionResult = { ok: boolean; error?: string; field?: string; message?: string; at?: number };
 export type FormAction = (prev: ActionResult, formData: FormData) => Promise<ActionResult>;
 
 const CloseCtx = createContext<() => void>(() => {});
+const InModalCtx = createContext(false);
 /** Ô đang bị báo lỗi sau khi lưu (tên ô + lời nhắn) để Field hiện lỗi ngay dưới ô đó. */
 const FieldErrCtx = createContext<{ field?: string; error?: string }>({});
 
@@ -60,19 +61,22 @@ export function ModalButton({
           ref={ref}
           onClose={close}
           onClick={(e) => { if (e.target === ref.current) close(); }}
-          className={clsx("m-auto w-[calc(100%-1.5rem)] rounded-2xl bg-white p-0 text-slate-800 shadow-2xl backdrop:bg-slate-900/40 backdrop:backdrop-blur-[2px]", SIZE[size])}
+          className={clsx("m-auto w-[calc(100%-1.5rem)] overflow-hidden rounded-3xl bg-white p-0 text-slate-800 shadow-2xl backdrop:bg-slate-900/40 backdrop:backdrop-blur-[2px]", SIZE[size])}
         >
           {open && (
-            <CloseCtx.Provider value={close}>
-              <div className="flex items-start justify-between gap-3 border-b border-slate-100 px-5 py-4">
-                <div>
-                  <h3 className="text-lg font-bold">{title}</h3>
-                  {subtitle && <p className="mt-0.5 text-sm text-slate-500">{subtitle}</p>}
+            <CloseCtx.Provider value={close}><InModalCtx.Provider value={true}>
+              <div className="flex items-start justify-between gap-4 border-b border-brand-100/70 bg-gradient-to-r from-brand-50 via-white to-white px-6 py-5">
+                <div className="flex items-start gap-3.5">
+                  {icon && <span className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-brand-500 text-white shadow-md shadow-brand-500/25 [&>svg]:h-5 [&>svg]:w-5">{icon}</span>}
+                  <div className="pt-0.5">
+                    <h3 className="text-lg font-extrabold leading-snug tracking-tight text-slate-900">{title}</h3>
+                    {subtitle && <p className="mt-1 text-sm leading-relaxed text-slate-500">{subtitle}</p>}
+                  </div>
                 </div>
-                <button type="button" onClick={close} className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100" aria-label="Đóng"><X size={18} /></button>
+                <button type="button" onClick={close} className="rounded-xl p-2 text-slate-400 transition hover:bg-slate-100 hover:text-slate-600" aria-label="Đóng"><X size={18} /></button>
               </div>
-              <div className="max-h-[75vh] overflow-y-auto px-5 py-4">{children}</div>
-            </CloseCtx.Provider>
+              <div className="max-h-[75vh] overflow-y-auto px-6 py-6">{children}</div>
+            </InModalCtx.Provider></CloseCtx.Provider>
           )}
         </dialog>,
         document.body,
@@ -91,6 +95,7 @@ export function ActionForm({
   const [state, run, pending] = useActionState(action, { ok: false });
   const submit = useKeepValuesSubmit(run);
   const close = useCloseModal();
+  const inModal = useContext(InModalCtx);
   const router = useRouter();
   const form = useRef<HTMLFormElement>(null);
   const handled = useRef<ActionResult | null>(null);
@@ -130,14 +135,14 @@ export function ActionForm({
     }
   };
   return (
-    <form ref={form} onSubmit={submit} onInput={onInput} onChange={onInput} className={clsx("space-y-4", className)}>
+    <form ref={form} onSubmit={submit} onInput={onInput} onChange={onInput} className={clsx("space-y-5", className)}>
       <FieldErrCtx.Provider value={{ field: bad, error: state.error }}>{children}</FieldErrCtx.Provider>
       {state.error && !(bad && inline) && (!state.field || bad) && <div className="rounded-xl bg-rose-50 px-3 py-2 text-sm text-rose-700">{state.error}</div>}
       {state.ok && state.message && <div className="rounded-xl bg-green-50 px-3 py-2 text-sm text-green-700">{state.message}</div>}
-      <div className="flex justify-end gap-2 border-t border-slate-100 pt-4">
-        <button type="button" className="btn" onClick={close}>Hủy</button>
-        <button type="submit" disabled={pending} className={clsx("btn", danger ? "border-rose-600 bg-rose-600 text-white hover:bg-rose-700" : "btn-primary")}>
-          {pending ? "Đang lưu…" : submitLabel}
+      <div className={clsx("mt-2 flex justify-end gap-3 border-t border-slate-100 bg-slate-50/80 px-6 py-4", inModal ? "-mx-6 -mb-6" : "-mx-4 -mb-4 rounded-b-2xl")}>
+        <button type="button" className="btn px-5" onClick={close}><X size={15} />Hủy</button>
+        <button type="submit" disabled={pending} className={clsx("btn px-5", danger ? "border-rose-600 bg-rose-600 text-white hover:bg-rose-700" : "btn-primary")}>
+          <Check size={15} />{pending ? "Đang lưu…" : submitLabel}
         </button>
       </div>
     </form>
@@ -188,7 +193,7 @@ export function Field({ label, hint, children, className, name }: { label: strin
   const show = !!own && err.field === own && err.error;
   return (
     <label className={clsx("block", className)}>
-      <span className="mb-1 block text-sm font-medium text-slate-700">{label}</span>
+      <span className="mb-1.5 block text-sm font-semibold text-slate-700">{label}</span>
       {children}
       {show ? <span data-field-error={own} className="mt-1 block text-xs font-semibold text-rose-600">{err.error}</span>
         : hint && <span className="mt-1 block text-xs text-slate-400">{hint}</span>}

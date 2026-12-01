@@ -7,10 +7,16 @@ import { xlsxResponse } from "@/lib/xlsx";
 export async function GET(req: Request) {
   if (!(await canLead("lead.view"))) return new Response("Không có quyền", { status: 403 });
   const den = new URL(req.url).searchParams.get("den") ?? undefined;
-  const { rows, sales } = await loadBoard(den && /^\d{4}-\d{2}-\d{2}$/.test(den) ? den : undefined);
-  const head = ["Khóa học", "Tên khóa", "Tối thiểu", "Tối đa", "Đang chờ", "Đã xếp lớp", "Sĩ số hiện tại", "Tình trạng", ...sales.map((s) => s.name)];
-  const body = rows.map((r) => [r.code, r.name, r.min || "", r.max || "", r.waiting, r.placed, r.current, BOARD_STATUS[r.status].label, ...sales.map((s) => r.bySale[s.id] ?? 0)]);
-  const sum = (i: number) => body.reduce((t, r) => t + (Number(r[i]) || 0), 0);
-  body.push(["Tổng", "", "", sum(3), sum(4), sum(5), sum(6), "", ...sales.map((_, i) => sum(8 + i))]);
-  return xlsxResponse(`bang-si-so-${todayVN()}.xlsx`, [{ name: "Sĩ số", rows: [head, ...body], headerRows: [1], freeze: 1, widths: [12, 28, 10, 10, 10, 11, 13, 16, ...sales.map(() => 9)] }]);
+  const { rows, sales, totals } = await loadBoard(den && /^\d{4}-\d{2}-\d{2}$/.test(den) ? den : undefined);
+  const head = ["Khóa học", "Tên khóa", "Tối đa", "Đang chờ", "Đã vào lớp", "Sĩ số hiện tại", "Tình trạng", ...sales.flatMap((s) => [`${s.name} - SL`, `${s.name} - DT`]), "Tổng SL", "Tổng DT"];
+  const body: (string | number)[][] = rows.map((r) => {
+    const ms = Object.values(r.bySale);
+    return [r.code, r.name, r.max || "", r.waiting, r.placed, r.current, BOARD_STATUS[r.status].label, ...sales.flatMap((s) => [r.bySale[s.id]?.sl ?? 0, r.bySale[s.id]?.dt ?? 0]), ms.reduce((a, m) => a + m.sl, 0), ms.reduce((a, m) => a + m.dt, 0)];
+  });
+  const pad = ["", "", "", "", "", "", ""];
+  const all = (k: "sl" | "dt" | "paid") => sales.reduce((s, x) => s + totals[x.id][k], 0);
+  body.push(["Tổng", ...pad.slice(1), ...sales.flatMap((s) => [totals[s.id].sl, totals[s.id].dt]), all("sl"), all("dt")]);
+  body.push(["Đã thanh toán", ...pad.slice(1), ...sales.flatMap((s) => ["", totals[s.id].paid]), "", all("paid")]);
+  body.push(["Công nợ", ...pad.slice(1), ...sales.flatMap((s) => ["", totals[s.id].dt - totals[s.id].paid]), "", all("dt") - all("paid")]);
+  return xlsxResponse(`bang-si-so-${todayVN()}.xlsx`, [{ name: "Sĩ số", rows: [head, ...body], headerRows: [1], freeze: 1, widths: [14, 28, 8, 9, 10, 13, 16, ...sales.flatMap(() => [7, 13]), 9, 14] }]);
 }

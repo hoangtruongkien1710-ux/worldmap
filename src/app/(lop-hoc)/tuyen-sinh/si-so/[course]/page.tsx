@@ -33,11 +33,11 @@ export default async function Page({ params, searchParams }: { params: Promise<{
     <tr key={e.id}>
       {manage && <td className="text-center">{tick && <input type="checkbox" name="entryIds" value={e.id} />}</td>}
       <td className="font-semibold"><Link href={`/tuyen-sinh/${e.lead.code}`} className="text-brand-700 hover:underline">{e.lead.studentName}</Link></td>
-      <td>{e.lead.parentName ?? "—"}</td><td>{(() => { const n = e.lead.studentPhone ?? e.lead.parentPhone; return n ? <a href={`tel:${n}`} className="font-medium text-brand-700 hover:underline">{n}</a> : "—"; })()}</td><td>{sn(e.sale)}</td><td>{day(e.addedAt)}</td><td>{e.preferredTime ?? "—"}</td>
-      <td>{e.status === "PLACED" ? <span className="font-semibold text-emerald-700">{e.class?.code} · {day(e.placedAt)}</span> : <span className="text-amber-700">Đang chờ</span>}</td>
+      <td>{e.lead.parentName ?? "—"}</td><td>{(() => { const n = e.lead.studentPhone ?? e.lead.parentPhone; return n ? <a href={`tel:${n}`} className="font-medium text-brand-700 hover:underline">{n}</a> : "—"; })()}</td><td>{sn(e.sale)}</td><td>{day(e.addedAt)}</td><td>{e.preferredTime ?? "—"}</td><td className="text-right">{e.fee.toLocaleString("vi-VN")}</td>
+      <td>{e.status === "PLACED" ? <span className="font-semibold text-emerald-700">{e.class?.code} · {day(e.placedAt)}</span> : <span className="badge bg-amber-50 text-amber-700">Chưa đóng tiền</span>}</td>
     </tr>
   );
-  const head = <tr>{manage && <th className="w-8" />}<th>Học viên</th><th>Phụ huynh</th><th>SĐT</th><th>Sale</th><th>Ngày chốt</th><th>Giờ mong muốn</th><th>Tình trạng</th></tr>;
+  const head = <tr>{manage && <th className="w-8" />}<th>Học viên</th><th>Phụ huynh</th><th>SĐT</th><th>Sale</th><th>Ngày chốt</th><th>Giờ mong muốn</th><th className="text-right">Học phí chốt</th><th>Tình trạng</th></tr>;
   return (
     <>
       <PageHeader title={`${course.code} · ${course.name}`} subtitle={`${waiting.length} đang chờ xếp lớp · ${entries.length - waiting.length} đã xếp lớp`} actions={<Link href="/tuyen-sinh/si-so" className="btn">‹ Bảng sĩ số</Link>} />
@@ -50,7 +50,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
               <div className="self-end pb-2 text-sm">{classes.length === 0 && <Link className="font-semibold text-brand-700 underline" href="/lop-hoc">Chưa có lớp mở: tạo lớp mới</Link>}</div>
             </Grid>
             <div className="xl-wrap"><table className="xl min-w-[760px]"><thead>{head}</thead><tbody>{waiting.map((e) => row(e, true))}{entries.filter((e) => e.status === "PLACED").map((e) => row(e, false))}</tbody></table></div>
-            <p className="text-xs text-slate-500">Tick các học viên rồi chọn lớp. Hệ thống tạo hồ sơ học viên (nếu chưa có) và ghi danh vào lớp.</p>
+            <p className="text-xs text-slate-500">Học viên đã đóng tiền thì tick rồi chọn lớp. Hệ thống tạo hồ sơ học viên (nếu chưa có) và ghi danh vào lớp. Sau đó thu học phí ở màn Học phí.</p>
           </div>
         </ActionForm>
       ) : (

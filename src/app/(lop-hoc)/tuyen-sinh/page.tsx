@@ -3,7 +3,7 @@ import { FileSpreadsheet, Plus, Upload } from "lucide-react";
 import type { Prisma } from "@prisma/client";
 import { PageHeader } from "@/components/layout/app-shell";
 import { FilterForm, FilterSelect } from "@/components/classes/filter-form";
-import { Tabs } from "@/components/accounting/ui";
+import { TsTabs } from "@/components/tuyen-sinh/tabs";
 import { ExportLink } from "@/components/accounting/export-link";
 import { ModalButton } from "@/components/ui/modal";
 import { LeadImportForm } from "@/components/tuyen-sinh/import-form";
@@ -46,7 +46,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Sea
       where, orderBy: [{ batch: { importedAt: "desc" } }, { seq: "asc" }], skip: (page - 1) * PAGE, take: PAGE,
       include: { assignedTo: { select: { id: true, fullName: true, shortName: true } }, batch: { select: { source: true } }, waitlist: { where: { status: { not: "CANCELLED" } }, include: { course: { select: { code: true } }, class: { select: { code: true } } } } },
     }),
-    manage || isSale ? db.course.findMany({ where: { active: true }, orderBy: [{ program: { order: "asc" } }, { order: "asc" }], select: { id: true, code: true, name: true } }) : [],
+    manage || isSale ? db.course.findMany({ where: { active: true }, orderBy: [{ program: { order: "asc" } }, { order: "asc" }], select: { id: true, code: true, name: true, listedPrice: true } }) : [],
     db.lead.groupBy({ by: ["status"], where: { ...(saleKey === "chua" ? { assignedToId: null } : saleKey ? { assignedToId: saleKey } : {}) }, _count: true }),
   ]);
   const saleName = (s: { fullName: string; shortName: string | null } | null) => (s ? s.shortName ?? s.fullName : null);
@@ -63,7 +63,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Sea
           {(manage || isSale) && <OwnWaitingButton courses={courses} sales={manage ? sales.map((s) => ({ id: s.id, name: saleName(s) ?? "" })) : undefined} />}
           {manage && <ExportLink base="/tuyen-sinh" params={{ sale: sp.sale, tt: sp.tt, dot: sp.dot, q: sp.q }} />}
         </>} />
-      <Tabs items={[{ href: "/tuyen-sinh", label: "Danh sách", active: true }, { href: "/tuyen-sinh/lich-su", label: "Đợt nhập & chia data", active: false }, { href: "/tuyen-sinh/si-so", label: "Bảng sĩ số", active: false }]} />
+      <TsTabs active="ds" />
       <FilterForm action="/tuyen-sinh" resetHref={isSale ? "/tuyen-sinh?sale=" : "/tuyen-sinh"} active={!!(sp.q || sp.tt || sp.dot || sp.sale)} className="card mb-4 grid grid-cols-2 gap-3 p-3 sm:grid-cols-3 lg:grid-cols-5">
         <label className="col-span-2 block sm:col-span-1"><span className="mb-1 block text-xs font-semibold text-slate-500">Tìm tên / SĐT / mã</span><input name="q" defaultValue={sp.q} className="input w-full" /></label>
         <FilterSelect label="Sale phụ trách" name="sale" value={sp.sale ?? (isSale ? user.id : "")}>

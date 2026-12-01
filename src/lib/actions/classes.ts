@@ -7,6 +7,7 @@ import { planSessions, type ScheduleRule } from "@/lib/schedule/generate";
 import { syncClassSessions } from "@/lib/schedule/sync";
 import { addDays, todayVN, toDate, toDay } from "@/lib/dates";
 import type { ActionResult } from "@/components/ui/modal";
+import { nextClassCode } from "@/lib/codes";
 import { audit, day, int, opt, req, run, str, UserError } from "./util";
 
 type Rule = { weekday: number; startTime: string; endTime: string };
@@ -29,16 +30,15 @@ function readRules(f: FormData): Rule[] {
 async function readClass(f: FormData) {
   const courseId = req(f, "courseId", "khóa học");
   const course = await db.course.findUniqueOrThrow({ where: { id: courseId }, include: { program: true } });
-  const subject = await db.subject.findFirst({ where: { name: course.program.code === "HSK" ? "Tiếng Trung" : "Tiếng Anh" } });
   const startDate = day(f, "startDate", "ngày khai giảng");
   const perSession = course.priceUnit === "SESSION";
   return {
-    name: req(f, "name", "tên lớp"),
+    name: opt(f, "name"), // để trống = tự đặt theo khóa + mã lớp
+    courseName: course.name, courseCode: course.code,
     courseId,
     teacherId: opt(f, "teacherId"),
     roomId: int(f, "roomId"),
     gradeId: int(f, "gradeId"),
-    subjectId: subject?.id ?? null,
     color: str(f, "color") || course.program.color,
     startDate,
     totalSessions: perSession ? null : int(f, "totalSessions"),
@@ -58,8 +58,11 @@ function nthDate(rules: Rule[], from: string, n: number) {
 export async function createClass(_: ActionResult, f: FormData) {
   return run(async () => {
     const user = await requirePermission("class.manage");
-    const code = req(f, "code", "mã lớp").toUpperCase().replace(/\s+/g, "-");
-    const data = await readClass(f);
+    const { courseCode, courseName, name: typed, ...data0 } = await readClass(f);
+    const typedCode = str(f, "code").toUpperCase().replace(/\s+/g, "-");
+    const auto = await nextClassCode(db, courseCode, data0.startDate);
+    const code = typedCode || auto.code;
+    const data = { ...data0, name: typed ?? `${courseName} – K${auto.yymm}${auto.seq > 1 ? `-${String(auto.seq).padStart(2, "0")}` : ""}` };
     const rules = readRules(f);
     const branch = await db.branch.findFirstOrThrow();
     const endDate = data.totalSessions ? nthDate(rules, data.startDate, data.totalSessions) : null;
@@ -80,10 +83,11 @@ export async function createClass(_: ActionResult, f: FormData) {
 export async function updateClass(classId: string, _: ActionResult, f: FormData) {
   return run(async () => {
     const user = await requirePermission("class.manage");
-    const data = await readClass(f);
+    const { courseCode: _cc, courseName: _cn, name: typedName, ...data0 } = await readClass(f);
     const rules = readRules(f);
     const today = todayVN();
     const cls = await db.class.findUniqueOrThrow({ where: { id: classId }, include: { schedules: { where: { validTo: null } } } });
+    const data = { ...data0, name: typedName ?? cls.name };
     const hasAttendance = (await db.attendance.count({ where: { session: { classId } } })) > 0;
     const sameRules = cls.schedules.length === rules.length && rules.every((r) => cls.schedules.some((s) => s.weekday === r.weekday && s.startTime === r.startTime && s.endTime === r.endTime));
     const startChanged = toDay(cls.startDate) !== data.startDate;

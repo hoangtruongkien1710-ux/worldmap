@@ -6,7 +6,7 @@ import { addOwnWaiting } from "@/lib/actions/leads";
 import { CourseFields, LeadFields } from "./lead-fields";
 
 /** Sale (hoặc admin thay mặt sale) tự thêm học viên của mình vào danh sách chờ lớp. */
-export function OwnWaitingButton({ courses, sales }: { courses: { id: string; code: string; name: string }[]; sales?: { id: string; name: string }[] }) {
+export function OwnWaitingButton({ courses, sales }: { courses: { id: string; code: string; name: string; listedPrice: number }[]; sales?: { id: string; name: string }[] }) {
   return (
     <ModalButton label="Thêm học viên chờ lớp" icon={<Plus size={16} />} title="Thêm học viên vào danh sách chờ lớp" subtitle="Học viên do sale tự tìm, không qua data đăng ký" size="lg">
       <ActionForm action={addOwnWaiting} submitLabel="Thêm vào danh sách chờ">

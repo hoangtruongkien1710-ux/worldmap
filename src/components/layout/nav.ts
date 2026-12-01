@@ -14,7 +14,9 @@ export const CLASSROOM_NAV: NavGroup[] = [
   ] },
   { title: "Tuyển sinh", items: [
     { href: "/tuyen-sinh", label: "Data đăng ký", icon: "phone", perm: "lead.view", tone: "orange" },
+    { href: "/tuyen-sinh/da-chot", label: "Học viên đã chốt", icon: "users", perm: "lead.view", tone: "emerald" },
     { href: "/tuyen-sinh/si-so", label: "Bảng sĩ số", icon: "table", perm: "lead.view", tone: "teal" },
+    { href: "/tuyen-sinh/khoa-hoc", label: "Khóa học & lớp", icon: "book", perm: "lead.view", tone: "indigo" },
   ] },
   { title: "Tài chính", items: [
     { href: "/hoc-phi", label: "Học phí", icon: "receipt", perm: "tuition.view", tone: "emerald" },

@@ -1,3 +1,7 @@
+"use client";
+
+import { useState } from "react";
+import { MoneyInput } from "@/components/ui/money-input";
 import { Field, Grid } from "@/components/ui/modal";
 import { GENDERS, RELATIONS } from "@/lib/leads/constants";
 
@@ -29,14 +33,22 @@ export function LeadFields({ v, withBirth }: { v?: LeadValue; withBirth?: boolea
   );
 }
 
-export function CourseFields({ courses }: { courses: { id: string; code: string; name: string }[] }) {
+type CourseOpt = { id: string; code: string; name: string; listedPrice: number };
+
+/** Chọn khóa học cho học viên + học phí chốt (tự điền theo giá khóa, có thể sửa khi giảm giá). */
+export function CourseFields({ courses }: { courses: CourseOpt[] }) {
+  const [id, setId] = useState("");
+  const price = courses.find((c) => c.id === id)?.listedPrice;
   return (
     <>
       <Grid>
-        <Field label="Khóa học chốt"><select name="courseId" required defaultValue="" className="input"><option value="" disabled>— chọn khóa —</option>{courses.map((c) => <option key={c.id} value={c.id}>{c.code} · {c.name}</option>)}</select></Field>
-        <Field label="Giờ học mong muốn"><input name="preferredTime" placeholder="VD: tối 2-4-6" className="input" /></Field>
+        <Field label="Khóa học chốt"><select name="courseId" required value={id} onChange={(e) => setId(e.target.value)} className="input"><option value="" disabled>— chọn khóa —</option>{courses.map((c) => <option key={c.id} value={c.id}>{c.code} · {c.name}</option>)}</select></Field>
+        <Field label="Học phí chốt (đ)" hint="Tự điền theo giá khóa, sửa nếu có ưu đãi"><MoneyInput key={id} name="fee" defaultValue={price} required label="Học phí" /></Field>
       </Grid>
-      <Field label="Ghi chú cho admin xếp lớp"><input name="note" className="input" /></Field>
+      <Grid>
+        <Field label="Giờ học mong muốn"><input name="preferredTime" placeholder="VD: tối 2-4-6" className="input" /></Field>
+        <Field label="Ghi chú cho admin xếp lớp"><input name="note" className="input" /></Field>
+      </Grid>
     </>
   );
 }

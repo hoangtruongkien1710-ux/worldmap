@@ -36,7 +36,7 @@ export function AppShell({ workspace, nav, brand, user, switchTo, signOutAction,
   const accounting = workspace === "accounting";
   const isActive = (href: string) =>
     href === "/" || href === "/ke-toan" ? pathname === href
-      : href === "/tuyen-sinh" ? pathname === href || (pathname.startsWith(href + "/") && !pathname.startsWith("/tuyen-sinh/si-so"))
+      : href === "/tuyen-sinh" ? pathname === href || (pathname.startsWith(href + "/") && !["/tuyen-sinh/si-so", "/tuyen-sinh/da-chot", "/tuyen-sinh/khoa-hoc"].some((x) => pathname.startsWith(x)))
       : pathname === href || pathname.startsWith(href + "/");
   const initials = user.fullName.split(" ").filter(Boolean).map((w) => w[0]).slice(-2).join("").toUpperCase();
 

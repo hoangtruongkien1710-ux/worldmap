@@ -1,0 +1,79 @@
+import Link from "next/link";
+import clsx from "clsx";
+import type { Prisma } from "@prisma/client";
+import { PageHeader } from "@/components/layout/app-shell";
+import { TsTabs } from "@/components/tuyen-sinh/tabs";
+import { FilterForm, FilterSelect } from "@/components/classes/filter-form";
+import { db } from "@/lib/db";
+import { guardPage } from "@/lib/auth/session";
+import { fmtDate } from "@/lib/dates";
+import { paidByEntry } from "@/lib/leads/board";
+
+export const metadata = { title: "Học viên đã chốt" };
+export const dynamic = "force-dynamic";
+
+type Search = { q?: string; sale?: string; tt?: string; kh?: string };
+const n = (v: number) => v.toLocaleString("vi-VN");
+
+export default async function Page({ searchParams }: { searchParams: Promise<Search> }) {
+  const user = await guardPage("lead.view");
+  const sp = await searchParams;
+  const isSale = user.role === "SALE";
+  const saleKey = sp.sale ?? (isSale ? user.id : "");
+  const q = sp.q?.trim();
+  const where: Prisma.WaitlistEntryWhereInput = {
+    status: sp.tt === "cho" ? "WAITING" : sp.tt === "lop" ? "PLACED" : { in: ["WAITING", "PLACED"] },
+    ...(saleKey ? { saleId: saleKey } : {}),
+    ...(sp.kh ? { course: { code: sp.kh } } : {}),
+    ...(q ? { lead: { OR: [{ studentName: { contains: q, mode: "insensitive" } }, { studentPhone: { contains: q } }, { parentPhone: { contains: q } }, { code: { contains: q, mode: "insensitive" } }] } } : {}),
+  };
+  const [entries, sales, courses] = await Promise.all([
+    db.waitlistEntry.findMany({ where, orderBy: { addedAt: "desc" }, take: 300, include: { lead: { select: { code: true, studentName: true, studentId: true, student: { select: { code: true } } } }, course: { select: { code: true, name: true } }, class: { select: { code: true } }, sale: { select: { fullName: true, shortName: true } } } }),
+    db.user.findMany({ where: { role: "SALE", active: true }, orderBy: { shortName: "asc" }, select: { id: true, fullName: true, shortName: true } }),
+    db.course.findMany({ where: { active: true }, orderBy: [{ program: { order: "asc" } }, { order: "asc" }], select: { code: true, name: true } }),
+  ]);
+  const money = await paidByEntry(entries);
+  const dt = entries.reduce((s, e) => s + e.fee, 0), paid = entries.reduce((s, e) => s + money.get(e.id)!.paid, 0);
+  const sn = (s: { fullName: string; shortName: string | null }) => s.shortName ?? s.fullName;
+  const stat = (label: string, v: string, cls?: string) => <div className="card px-4 py-3"><div className="text-xs font-semibold text-slate-500">{label}</div><div className={clsx("text-xl font-extrabold", cls)}>{v}</div></div>;
+  return (
+    <>
+      <PageHeader title="Học viên đã chốt khóa" subtitle={isSale && saleKey === user.id ? "Học viên của bạn: đã đóng tiền chưa, đã vào lớp nào" : "Học viên các sale đã chốt khóa, tình trạng đóng tiền và lớp"} />
+      <TsTabs active="dc" manage={user.role !== "SALE"} />
+      <FilterForm action="/tuyen-sinh/da-chot" resetHref={isSale ? "/tuyen-sinh/da-chot" : "/tuyen-sinh/da-chot"} active={!!(sp.q || sp.tt || sp.kh || (sp.sale && sp.sale !== (isSale ? user.id : "")))} className="card mb-4 grid grid-cols-2 gap-3 p-3 sm:grid-cols-3 lg:grid-cols-5">
+        <label className="col-span-2 block sm:col-span-1"><span className="mb-1 block text-xs font-semibold text-slate-500">Tìm tên / SĐT / mã</span><input name="q" defaultValue={sp.q} className="input w-full" /></label>
+        <FilterSelect label="Sale" name="sale" value={saleKey}><option value="">Tất cả</option>{sales.map((s) => <option key={s.id} value={s.id}>{sn(s)}</option>)}</FilterSelect>
+        <FilterSelect label="Tình trạng" name="tt" value={sp.tt}><option value="">Tất cả</option><option value="cho">Chờ đóng tiền / chờ xếp lớp</option><option value="lop">Đã vào lớp</option></FilterSelect>
+        <FilterSelect label="Khóa học" name="kh" value={sp.kh}><option value="">Tất cả</option>{courses.map((c) => <option key={c.code} value={c.code}>{c.name}</option>)}</FilterSelect>
+      </FilterForm>
+      <div className="mb-4 grid grid-cols-2 gap-3 lg:grid-cols-4">
+        {stat("Số học viên", String(entries.length))}{stat("Học phí đã chốt", n(dt))}{stat("Đã đóng", n(paid), "text-emerald-700")}{stat("Còn nợ", n(dt - paid), dt - paid > 0 ? "text-rose-600" : "text-emerald-700")}
+      </div>
+      <div className="xl-wrap">
+        <table className="xl min-w-[900px]">
+          <thead><tr>
+            <th className="xl-fix min-w-[170px]">Học viên</th><th>Sale</th><th>Khóa học</th><th>Ngày chốt</th>
+            <th className="text-right">Học phí chốt</th><th className="text-right">Đã đóng</th><th className="text-right">Còn nợ</th><th>Tình trạng</th>
+          </tr></thead>
+          <tbody>
+            {entries.length === 0 && <tr><td colSpan={8} className="py-8 text-center text-slate-500">Chưa có học viên nào.</td></tr>}
+            {entries.map((e) => {
+              const m = money.get(e.id)!, debt = e.fee - m.paid;
+              return (
+                <tr key={e.id}>
+                  <td className="xl-fix font-semibold"><Link href={`/tuyen-sinh/${e.lead.code}`} className="text-brand-700 hover:underline">{e.lead.studentName}</Link></td>
+                  <td>{sn(e.sale)}</td><td>{e.course.name}</td><td className="whitespace-nowrap">{fmtDate(e.addedAt.toISOString().slice(0, 10))}</td>
+                  <td className="text-right">{n(e.fee)}</td><td className="text-right text-emerald-700">{m.paid ? n(m.paid) : "—"}</td>
+                  <td className={clsx("text-right font-semibold", debt > 0 ? "text-rose-600" : "text-emerald-700")}>{debt > 0 ? n(debt) : "0"}</td>
+                  <td>{e.status === "WAITING"
+                    ? <span className="badge bg-amber-50 text-amber-700">Chưa đóng tiền · chờ xếp lớp</span>
+                    : <span className="badge bg-emerald-50 text-emerald-700">Lớp {e.class?.code}{debt <= 0 ? " · đã đóng đủ" : m.paid ? " · đóng một phần" : " · chưa đóng"}</span>}</td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
+    </>
+  );
+}

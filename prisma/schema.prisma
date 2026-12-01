@@ -711,6 +711,7 @@ model WaitlistEntry {
   sale          User        @relation("WaitSale", fields: [saleId], references: [id])
   addedAt       DateTime    @db.Date
   preferredTime String?
+  fee           Int         @default(0) // học phí đã chốt với học viên (DT), mặc định theo giá khóa
   status        WaitStatus  @default(WAITING)
   classId       String?
   class         Class?      @relation(fields: [classId], references: [id])
