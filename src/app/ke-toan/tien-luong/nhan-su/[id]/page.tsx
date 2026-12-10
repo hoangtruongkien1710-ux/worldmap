@@ -1,3 +1,4 @@
+import { NameInput } from "@/components/ui/name-input";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowDown, ArrowLeft, ArrowUp, CalendarCheck, Pencil, TrendingUp, Wallet } from "lucide-react";
@@ -38,7 +39,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
           {can(user.role, "accounting.post") && (
             <ModalButton label="Sửa thông tin" icon={<Pencil size={15} />} title="Sửa thông tin nhân sự" size="sm">
               <ActionForm action={updateEmployee.bind(null, e.id)}>
-                <Field label="Họ tên"><input name="fullName" defaultValue={e.fullName} maxLength={60} required className="input" /></Field>
+                <Field label="Họ tên"><NameInput name="fullName" defaultValue={e.fullName} required /></Field>
                 <Grid>
                   <Field label="Chức vụ"><input name="position" defaultValue={e.position ?? ""} className="input" /></Field>
                   <DepartmentSelect departments={departments.map((x) => ({ code: x.code, name: x.name }))} defaultValue={e.department} />

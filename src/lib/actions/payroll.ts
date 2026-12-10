@@ -8,7 +8,7 @@ import { createCashTxn, voidCashTxn } from "@/lib/accounting/cash-service";
 import { postEntry } from "@/lib/accounting/posting";
 import { monthRange, todayVN, toDate } from "@/lib/dates";
 import type { ActionResult } from "@/components/ui/modal";
-import { audit, day, int, req, run, str, UserError } from "./util";
+import { audit, personName, day, int, req, run, str, UserError } from "./util";
 
 const PATHS = ["/ke-toan"];
 const MAX_MB = 5;
@@ -245,8 +245,7 @@ export async function deletePayrollLine(lineId: string, _: ActionResult) {
 export async function updateEmployee(id: string, _: ActionResult, f: FormData) {
   return run(async () => {
     const user = await requirePermission("accounting.post");
-    const fullName = req(f, "fullName", "họ tên");
-    if (fullName.length > 60) throw new UserError("Họ tên tối đa 60 ký tự.", "fullName");
+    const fullName = personName(f, "fullName", "Họ tên", true);
     let department = str(f, "department");
     if (department === "__new") {
       const name = str(f, "newDeptName").replace(/\s+/g, " ").trim();

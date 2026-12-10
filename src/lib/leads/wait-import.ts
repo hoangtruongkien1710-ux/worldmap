@@ -1,6 +1,7 @@
 import type { ReadCell } from "@/lib/xlsx-read";
 import { norm } from "@/lib/accounting/payroll";
 import { normPhone, parseDay } from "./parse";
+import { NAME_MAX } from "@/lib/validate";
 
 /** Một dòng trong file “học viên chờ lớp” của sale (mọi ô là chữ để sửa được ngay trên màn xem trước). */
 export type WaitRow = {
@@ -78,8 +79,9 @@ export function checkWaitRows(input: WaitRow[], ctx: WaitCtx): CheckedRow[] {
     // Họ tên
     put("studentName", "Họ tên", cap);
     if (!row.studentName) err("studentName", "Thiếu họ tên học sinh.", "Gõ họ tên đầy đủ của học sinh vào ô Họ tên.");
-    else if (row.studentName.length > 60) err("studentName", "Họ tên dài quá 60 ký tự.", "Rút gọn họ tên hoặc đưa phần thừa sang cột Ghi chú.");
-    put("parentName", "Phụ huynh", cap); put("school", "Trường"); put("preferredTime", "Giờ học"); put("note", "Ghi chú");
+    else if (row.studentName.length > NAME_MAX) err("studentName", `Họ tên dài quá ${NAME_MAX} ký tự.`, "Rút gọn họ tên hoặc đưa phần thừa sang cột Ghi chú.");
+    put("parentName", "Phụ huynh", cap);
+    if (row.parentName.length > NAME_MAX) err("parentName", `Tên phụ huynh dài quá ${NAME_MAX} ký tự.`, "Rút gọn tên phụ huynh."); put("school", "Trường"); put("preferredTime", "Giờ học"); put("note", "Ghi chú");
 
     // Số điện thoại
     const phone = (field: "studentPhone" | "parentPhone", label: string) => {

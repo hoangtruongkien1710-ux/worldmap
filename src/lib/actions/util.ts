@@ -2,6 +2,7 @@ import { Prisma } from "@prisma/client";
 import { revalidatePath } from "next/cache";
 import { db } from "@/lib/db";
 import type { ActionResult } from "@/components/ui/modal";
+import { nameError } from "@/lib/validate";
 
 /** Lỗi nghiệp vụ: hiện nguyên văn cho người dùng. `field` = tên ô bị sai để form đánh dấu đúng ô đó. */
 export class UserError extends Error {
@@ -24,8 +25,25 @@ export async function run(fn: () => Promise<string | void>, paths: string[] = ["
     }
     if (e instanceof Error && e.message.includes("không có quyền")) return { ok: false, error: e.message, at: Date.now() };
     console.error(e);
-    return { ok: false, error: "Có lỗi khi lưu, hãy thử lại.", at: Date.now() };
+    return { ok: false, error: explain(e), at: Date.now() };
   }
+}
+
+/** Lỗi ngoài dự kiến → câu tiếng Việt nói rõ nguyên nhân thường gặp, thay cho "có lỗi, hãy thử lại". */
+function explain(e: unknown): string {
+  if (e instanceof Prisma.PrismaClientKnownRequestError) {
+    switch (e.code) {
+      case "P2000": return "Có ô nhập quá dài so với cho phép. Hãy rút gọn nội dung rồi lưu lại.";
+      case "P2003": return "Dữ liệu liên quan không còn (VD: khóa học, phòng hoặc giáo viên vừa bị xóa). Tải lại trang rồi chọn lại.";
+      case "P2020": return "Có ô số nhập quá lớn. Kiểm tra lại học phí, số buổi, sĩ số.";
+      case "P2025": return "Không tìm thấy dữ liệu cần sửa, có thể đã bị người khác xóa. Tải lại trang.";
+    }
+    return `Không lưu được dữ liệu (mã lỗi ${e.code}). Hãy chụp màn hình gửi quản trị.`;
+  }
+  if (e instanceof Prisma.PrismaClientValidationError) return "Có ô nhập không hợp lệ hoặc số quá lớn. Kiểm tra lại các ô số và ô ngày.";
+  if (e instanceof Prisma.PrismaClientInitializationError || e instanceof Prisma.PrismaClientRustPanicError) return "Không kết nối được cơ sở dữ liệu. Thử lại sau ít phút hoặc báo quản trị.";
+  if (e instanceof RangeError) return "Có ô ngày hoặc số không hợp lệ. Kiểm tra lại rồi lưu.";
+  return "Có lỗi khi lưu chưa rõ nguyên nhân. Hãy chụp màn hình và báo quản trị.";
 }
 
 /* ---- Đọc form ---- */
@@ -36,10 +54,25 @@ export function req(f: FormData, k: string, label: string) {
   if (!v) throw new UserError(`Vui lòng nhập ${label}.`, k);
   return v;
 }
+/** Họ tên người: tối đa 40 ký tự, không có 2 dấu cách liền nhau. `label` viết hoa chữ đầu, VD "Họ tên học viên". */
+export function personName(f: FormData, k: string, label: string, required: true): string;
+export function personName(f: FormData, k: string, label: string, required?: false): string | null;
+export function personName(f: FormData, k: string, label: string, required = false) {
+  const v = str(f, k);
+  if (!v) {
+    if (required) throw new UserError(`Vui lòng nhập ${label.toLowerCase()}.`, k);
+    return null;
+  }
+  const e = nameError(v, label);
+  if (e) throw new UserError(e, k);
+  return v;
+}
 const NUM_LABEL: Record<string, string> = {
   unitPrice: "Học phí", listedPrice: "Học phí niêm yết", amount: "Số tiền", counted: "Số tiền đếm được", maxStudents: "Sĩ số tối đa",
   totalSessions: "Số buổi", percentDiscount: "Giảm giá (%)", sessionsMin: "Số buổi", sessionsMax: "Số buổi", classSizeMin: "Sĩ số", classSizeMax: "Sĩ số", order: "Thứ tự",
 };
+/** Cột số nguyên trong CSDL chứa tối đa ~2,1 tỷ; chặn trước để báo lỗi rõ ràng. */
+const INT_MAX = 2_000_000_000;
 /** Đọc số nguyên (bỏ dấu chấm ngăn cách). Mặc định không nhận số âm. */
 export function int(f: FormData, k: string, label?: string, allowNegative = false): number | null {
   const name = label ?? NUM_LABEL[k] ?? "Giá trị";
@@ -51,6 +84,7 @@ export function int(f: FormData, k: string, label?: string, allowNegative = fals
   const n = Number(raw);
   if (!Number.isFinite(n) || !Number.isInteger(n)) throw new UserError(`${name} phải là số nguyên.`, k);
   if (n < 0 && !allowNegative) throw new UserError(`${name} không được âm.`, k);
+  if (Math.abs(n) > INT_MAX) throw new UserError(`${name} quá lớn (tối đa ${INT_MAX.toLocaleString("vi-VN")}).`, k);
   return n;
 }
 export function day(f: FormData, k: string, label: string) {

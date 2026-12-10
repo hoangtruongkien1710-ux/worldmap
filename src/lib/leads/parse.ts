@@ -1,6 +1,7 @@
 import type { ReadCell } from "@/lib/xlsx-read";
 import { norm } from "@/lib/accounting/payroll";
 import { LEAD_STATUS, STATUS_LABEL, type LeadStatusKey } from "./constants";
+import { nameError } from "@/lib/validate";
 
 /** Chuẩn hóa số điện thoại VN: bỏ khoảng trắng/dấu, +84 → 0. Trả null nếu không đúng dạng 10–11 số bắt đầu bằng 0. */
 export function normPhone(v: unknown): string | null {
@@ -106,7 +107,8 @@ export function parseLeads(sheetRows: ReadCell[][]): ParsedLeads {
     const errors: string[] = [], rowWarn: string[] = [];
     const studentName = txt(at(r, "studentName")) ?? "";
     if (!studentName) errors.push("Thiếu họ tên học sinh.");
-    else if (studentName.length > 60) errors.push("Họ tên quá 60 ký tự.");
+    else { const e = nameError(studentName, "Họ tên học sinh"); if (e) errors.push(e); }
+    { const p = txt(at(r, "parentName")); const e = p ? nameError(p, "Họ tên phụ huynh") : null; if (e) errors.push(e); }
     const phone = (k: string, label: string) => {
       const raw = txt(at(r, k));
       if (!raw) return null;

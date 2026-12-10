@@ -232,7 +232,7 @@ async function ClassList({ programs, sp, teacherId, showPrice, options }: {
                   <li className="flex items-center gap-2"><User size={15} className="shrink-0 text-sky-500" />{c.teacher?.fullName ?? "Chưa phân công"}
                     <MapPin size={15} className="ml-2 shrink-0 text-rose-500" />{c.room?.name ?? "—"}</li>
                   <li className="flex items-center gap-2"><BookOpen size={15} className="shrink-0 text-amber-500" />
-                    {c.course?.coursebook ? `${c.course.coursebook} · ` : ""}Khai giảng {fmtDate(c.startDate)}</li>
+                    Khai giảng {fmtDate(c.startDate)}</li>
                 </ul>
                 {showPrice && c.course && (
                   <div className="mt-3 flex flex-wrap items-center gap-2">
@@ -318,7 +318,7 @@ async function CourseCatalog({ manage }: { manage: boolean }) {
                 <tr>
                   <th className="px-5 py-3">Mã lớp</th><th className="px-3 py-3">Lộ trình / mục tiêu</th>
                   <th className="px-3 py-3">Thời gian</th><th className="px-3 py-3 text-right">Học phí niêm yết</th>
-                  <th className="px-3 py-3">Sĩ số</th><th className="px-5 py-3">Giáo trình</th>{manage && <th className="w-12" />}
+                  <th className="px-3 py-3">Sĩ số</th><th className="px-5 py-3">Tài liệu (link)</th>{manage && <th className="w-12" />}
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
@@ -339,7 +339,7 @@ async function CourseCatalog({ manage }: { manage: boolean }) {
                       {money(c.listedPrice)} <span className="font-normal text-slate-500">/ {c.priceUnit === "SESSION" ? "buổi" : "khóa"}</span>
                     </td>
                     <td className="px-3 py-3 text-slate-600">{range(c.classSizeMin, c.classSizeMax)} HV</td>
-                    <td className="px-5 py-3 text-slate-600"><div>{c.coursebook ?? "—"}</div><div className="mt-1"><MaterialsList items={c.materials} courseId={c.id} courseName={c.name} manage={manage} compact /></div></td>
+                    <td className="px-5 py-3 text-slate-600"><div><MaterialsList items={c.materials} courseId={c.id} courseName={c.name} manage={manage} compact /></div></td>
                     {manage && (
                       <td className="px-3 py-3 text-right">
                         <RowMenu>

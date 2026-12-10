@@ -1,4 +1,5 @@
 import { Field, Grid } from "@/components/ui/modal";
+import { NameInput } from "@/components/ui/name-input";
 import { money } from "@/lib/money";
 import { todayVN, toDay, WEEKDAY_LONG } from "@/lib/dates";
 import { MoneyInput } from "@/components/ui/money-input";
@@ -22,9 +23,9 @@ export function ClassFields({ o, c }: { o: ClassOptions; c?: ClassValue }) {
     <>
       <Grid>
         <Field label="Mã lớp" hint={c ? "Không đổi được mã lớp" : "Để trống: tự tạo dạng HSK1-2612-01"}>
-          <input name="code" defaultValue={c?.code} disabled={!!c} placeholder="Tự tạo" className="input uppercase" />
+          <input name="code" defaultValue={c?.code} disabled={!!c} maxLength={30} placeholder="Tự tạo" className="input uppercase" />
         </Field>
-        <Field label="Tên lớp" hint={c ? undefined : "Để trống: tự đặt theo khóa"}><input name="name" defaultValue={c?.name} required={!!c} className="input" placeholder="Tự đặt" /></Field>
+        <Field label="Tên lớp" hint={c ? undefined : "Để trống: tự đặt theo khóa"}><input name="name" defaultValue={c?.name} required={!!c} maxLength={100} className="input" placeholder="Tự đặt" /></Field>
       </Grid>
       <Field label="Khóa học" hint="Lớp theo buổi (IELTS 1-1) tính tiền theo số buổi đã học">
         <select name="courseId" defaultValue={c?.courseId ?? ""} required className="input">
@@ -48,8 +49,8 @@ export function ClassFields({ o, c }: { o: ClassOptions; c?: ClassValue }) {
       </Grid>
       <Grid cols={3}>
         <Field label="Khai giảng"><input type="date" name="startDate" defaultValue={c ? toDay(c.startDate) : todayVN()} required className="input" /></Field>
-        <Field label="Số buổi của khóa" hint="Bỏ trống nếu học theo buổi"><input type="number" min={1} name="totalSessions" defaultValue={c?.totalSessions ?? ""} className="input" /></Field>
-        <Field label="Sĩ số tối đa"><input type="number" min={1} name="maxStudents" defaultValue={c?.maxStudents ?? ""} className="input" /></Field>
+        <Field label="Số buổi của khóa" hint="Bỏ trống nếu học theo buổi"><input type="number" min={1} max={300} name="totalSessions" defaultValue={c?.totalSessions ?? ""} className="input" /></Field>
+        <Field label="Sĩ số tối đa"><input type="number" min={1} max={200} name="maxStudents" defaultValue={c?.maxStudents ?? ""} className="input" /></Field>
       </Grid>
       <Grid>
         <Field label="Học phí (đ)" hint="Bỏ trống = giá niêm yết của khóa"><MoneyInput name="unitPrice" defaultValue={c?.unitPrice} label="Học phí" /></Field>
@@ -82,14 +83,14 @@ export function StudentFields({ s, withStatus }: { s?: StudentValue; withStatus?
   return (
     <>
       <Grid>
-        <Field label="Họ tên học viên"><input name="fullName" defaultValue={s?.fullName} required maxLength={60} className="input" /></Field>
+        <Field label="Họ tên học viên"><NameInput name="fullName" label="Họ tên học viên" defaultValue={s?.fullName} required /></Field>
       </Grid>
       <Grid>
         <Field label="Trường / nơi làm việc"><input name="school" defaultValue={s?.school ?? ""} className="input" /></Field>
         <Field label="SĐT học viên" hint="Số của chính học viên (nếu có)"><input name="phone" defaultValue={s?.phone ?? ""} inputMode="tel" className="input" placeholder="09…" /></Field>
       </Grid>
       <Grid cols={3}>
-        <Field label="Phụ huynh / người liên hệ"><input name="parentName" defaultValue={s?.parentName ?? ""} className="input" placeholder="VD: Chị Lan" /></Field>
+        <Field label="Phụ huynh / người liên hệ"><NameInput name="parentName" label="Tên phụ huynh" defaultValue={s?.parentName ?? ""} placeholder="VD: Chị Lan" /></Field>
         <Field label="Quan hệ">
           <select name="parentRelation" defaultValue={s?.parentRelation ?? ""} className="input">
             <option value="">—</option><option value="mẹ">Mẹ</option><option value="bố">Bố</option><option value="khác">Khác</option>

@@ -11,7 +11,7 @@ import { assignSeq, checkRanges, normPhone, parseLeads, type ParsedLead } from "
 import { LEAD_STATUS, SALE_OWN_SOURCE, type LeadStatusKey } from "@/lib/leads/constants";
 import { todayVN, toDate } from "@/lib/dates";
 import type { ActionResult } from "@/components/ui/modal";
-import { audit, day, int, opt, req, run, str, UserError } from "./util";
+import { audit, personName, day, int, opt, req, run, str, UserError } from "./util";
 
 const PATHS = ["/tuyen-sinh", "/hoc-sinh", "/lop-hoc"];
 const MAX_MB = 5;
@@ -175,10 +175,20 @@ export async function setLeadStatus(leadId: string, status: string): Promise<Act
     const lead = await loadLead(user, leadId);
     if (!isStatus(status)) throw new UserError("Trạng thái không hợp lệ.");
     if (status === "REGISTERED" && lead.status !== "REGISTERED") throw new UserError("Để chuyển sang “Đã đăng ký”, hãy bấm Chốt khóa và chọn khóa học.");
-    if (lead.status === "REGISTERED" && status !== "REGISTERED" && lead.waitlist.some((w) => w.status !== "CANCELLED")) throw new UserError("Hồ sơ đã chốt khóa và đang trong danh sách chờ/lớp. Hãy hủy chờ trước khi đổi trạng thái.");
+    const cancelled = await leaveRegistered(lead, status);
     await db.lead.update({ where: { id: leadId }, data: { status } });
     await audit(user.id, "status", "Lead", leadId, { from: lead.status, to: status });
+    if (cancelled) return `Đã đổi trạng thái, hủy ${cancelled} khóa đang chờ lớp.`;
   }, PATHS);
+}
+
+/** Hồ sơ đã đăng ký đổi sang trạng thái khác: chặn nếu đã vào lớp; các khóa đang chờ lớp tự hủy chờ. Trả số khóa đã hủy. */
+async function leaveRegistered(lead: { id: string; status: string; waitlist: { id: string; status: string }[] }, to: string) {
+  if (lead.status !== "REGISTERED" || to === "REGISTERED") return 0;
+  if (lead.waitlist.some((w) => w.status === "PLACED")) throw new UserError("Học sinh đã được xếp vào lớp. Hãy cho nghỉ học ở lớp trước khi đổi trạng thái khác “Đã đăng ký”.", "status");
+  const waiting = lead.waitlist.filter((w) => w.status === "WAITING").map((w) => w.id);
+  if (waiting.length) await db.waitlistEntry.updateMany({ where: { id: { in: waiting } }, data: { status: "CANCELLED", cancelReason: "Đổi trạng thái sau trao đổi" } });
+  return waiting.length;
 }
 
 export async function logContact(leadId: string, _: ActionResult, f: FormData) {
@@ -192,27 +202,27 @@ export async function logContact(leadId: string, _: ActionResult, f: FormData) {
     const status = str(f, "status");
     if (status && !isStatus(status)) throw new UserError("Trạng thái không hợp lệ.", "status");
     if (status === "REGISTERED" && lead.status !== "REGISTERED") throw new UserError("Muốn “Đã đăng ký” hãy dùng nút Chốt khóa.", "status");
+    const cancelled = status ? await leaveRegistered(lead, status) : 0;
     await db.$transaction([
       db.leadContact.create({ data: { leadId, at: new Date(), userId: user.id, channel: str(f, "channel") || "Điện thoại", content, result: opt(f, "result") } }),
       db.lead.update({
         where: { id: leadId },
         data: {
           nextAction: opt(f, "nextAction"), nextActionDate: next ? toDate(next) : null,
-          ...(status && status !== lead.status && !(lead.status === "REGISTERED") ? { status: status as LeadStatusKey } : {}),
+          ...(status && status !== lead.status ? { status: status as LeadStatusKey } : {}),
           ...(lead.status === "NEW" && !status ? { status: "CONSULTED" } : {}),
         },
       }),
     ]);
-    return "Đã ghi trao đổi.";
+    return cancelled ? `Đã ghi trao đổi, đổi trạng thái và hủy ${cancelled} khóa đang chờ lớp.` : "Đã ghi trao đổi.";
   }, PATHS);
 }
 
 function readLeadFields(f: FormData) {
-  const name = req(f, "studentName", "họ tên học sinh");
-  if (name.length > 60) throw new UserError("Họ tên tối đa 60 ký tự.", "studentName");
+  const name = personName(f, "studentName", "Họ tên học sinh", true);
   const phone = (k: string) => { const v = opt(f, k); if (!v) return null; const p = normPhone(v); if (!p) throw new UserError("SĐT phải có 10–11 chữ số, bắt đầu bằng 0.", k); return p; };
   return {
-    studentName: name, studentPhone: phone("studentPhone"), parentName: opt(f, "parentName"), parentRelation: opt(f, "parentRelation"), parentPhone: phone("parentPhone"),
+    studentName: name, studentPhone: phone("studentPhone"), parentName: personName(f, "parentName", "Họ tên phụ huynh"), parentRelation: opt(f, "parentRelation"), parentPhone: phone("parentPhone"),
     school: opt(f, "school"), address: opt(f, "address"), gender: opt(f, "gender"), interestText: opt(f, "interestText"), note: opt(f, "note"),
   };
 }

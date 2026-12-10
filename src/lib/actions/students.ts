@@ -5,7 +5,7 @@ import { db } from "@/lib/db";
 import { requirePermission } from "@/lib/auth/session";
 import { todayVN, toDate } from "@/lib/dates";
 import type { ActionResult } from "@/components/ui/modal";
-import { audit, day, int, opt, req, run, str, UserError } from "./util";
+import { audit, personName, day, int, opt, req, run, str, UserError } from "./util";
 
 const PATHS = ["/hoc-sinh", "/lop-hoc", "/"];
 
@@ -14,9 +14,9 @@ function readStudent(f: FormData) {
   const phone = opt(f, "phone");
   for (const [k, v] of [["parentPhone", parentPhone], ["phone", phone]] as const) if (v && !/^0\d{9,10}$/.test(v.replace(/\s/g, ""))) throw new UserError("Số điện thoại phải có 10–11 chữ số, bắt đầu bằng 0.", k);
   return {
-    fullName: (() => { const n = req(f, "fullName", "họ tên"); if (n.length > 60) throw new UserError("Họ tên tối đa 60 ký tự.", "fullName"); return n; })(),
+    fullName: personName(f, "fullName", "Họ tên học viên", true),
     school: opt(f, "school"),
-    parentName: opt(f, "parentName"),
+    parentName: personName(f, "parentName", "Tên phụ huynh"),
     parentRelation: opt(f, "parentRelation"),
     parentPhone: parentPhone?.replace(/\s/g, "") ?? null,
     phone: phone?.replace(/\s/g, "") ?? null,

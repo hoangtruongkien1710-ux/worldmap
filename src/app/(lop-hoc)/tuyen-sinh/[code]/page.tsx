@@ -57,7 +57,7 @@ export default async function Page({ params }: { params: Promise<{ code: string 
             <ActionForm action={logContact.bind(null, l.id)} submitLabel="Lưu trao đổi">
               <Grid>
                 <Field label="Kênh"><select name="channel" className="input">{CHANNELS.map((c) => <option key={c}>{c}</option>)}</select></Field>
-                <Field label="Trạng thái sau trao đổi"><select name="status" defaultValue={l.status === "REGISTERED" ? "REGISTERED" : l.status} className="input" disabled={l.status === "REGISTERED"}>{LEAD_STATUS.filter((s) => s !== "REGISTERED" || l.status === "REGISTERED").map((s) => <option key={s} value={s}>{STATUS_LABEL[s]}</option>)}</select></Field>
+                <Field label="Trạng thái sau trao đổi"><select name="status" defaultValue={l.status} className="input">{LEAD_STATUS.filter((s) => s !== "REGISTERED" || l.status === "REGISTERED").map((s) => <option key={s} value={s}>{STATUS_LABEL[s]}</option>)}</select></Field>
               </Grid>
               <Field label="Nội dung trao đổi"><textarea name="content" required rows={3} maxLength={500} className="input" /></Field>
               <Field label="Kết quả"><input name="result" className="input" /></Field>

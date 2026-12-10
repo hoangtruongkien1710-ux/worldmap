@@ -19,7 +19,7 @@ import { deleteClass, setClassStatus, updateClass } from "@/lib/actions/classes"
 
 export const dynamic = "force-dynamic";
 
-type SP = { tab?: string; thang?: string; q?: string; loc?: string };
+type SP = { tab?: string; thang?: string; q?: string; loc?: string; p?: string };
 
 export async function generateMetadata({ params }: { params: Promise<{ code: string }> }) {
   return { title: decodeURIComponent((await params).code) };
@@ -80,7 +80,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
             </div>
             {c.course && (c.course.materials.length > 0 || manage) && (
               <div className="mt-2 flex flex-wrap items-center gap-2 text-[13px] text-slate-600">
-                <span className="font-semibold text-slate-500">Tài liệu{c.course.coursebook ? ` (${c.course.coursebook})` : ""}:</span>
+                <span className="font-semibold text-slate-500">Tài liệu:</span>
                 <MaterialsList items={c.course.materials} courseId={c.course.id} courseName={c.course.name} manage={manage} />
               </div>
             )}

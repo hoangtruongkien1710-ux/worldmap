@@ -6,28 +6,38 @@ import type { ActionResult } from "@/components/ui/modal";
 import { nextCourseCode } from "@/lib/codes";
 import { audit, int, opt, req, run, str, UserError } from "./util";
 
-const PATHS = ["/lop-hoc"];
+const PATHS = ["/lop-hoc", "/cai-dat", "/tuyen-sinh"];
 
 function readCourse(f: FormData) {
   const listedPrice = int(f, "listedPrice", "học phí");
   if (!listedPrice || listedPrice <= 0) throw new UserError("Nhập học phí niêm yết.", "listedPrice");
   const hours = str(f, "sessionHours").replace(",", ".");
+  const sessionHours = hours ? Number(hours) : null;
+  if (sessionHours !== null && (!Number.isFinite(sessionHours) || sessionHours < 0.5 || sessionHours > 12 || hours.length > 4)) throw new UserError("Số giờ mỗi buổi phải từ 0,5 đến 12 (VD: 1.5).", "sessionHours");
+  const name = req(f, "name", "tên khóa");
+  if (name.length > 100) throw new UserError("Tên khóa tối đa 100 ký tự.", "name");
+  const sessionsMin = int(f, "sessionsMin"), sessionsMax = int(f, "sessionsMax");
+  if ((sessionsMin ?? 1) > 300 || (sessionsMax ?? 1) > 300) throw new UserError("Số buổi tối đa 300.", sessionsMin && sessionsMin > 300 ? "sessionsMin" : "sessionsMax");
+  if (sessionsMin && sessionsMax && sessionsMin > sessionsMax) throw new UserError("Số buổi “từ” phải nhỏ hơn hoặc bằng “đến”.", "sessionsMax");
+  const classSizeMin = int(f, "classSizeMin"), classSizeMax = int(f, "classSizeMax");
+  if ((classSizeMin ?? 1) > 200 || (classSizeMax ?? 1) > 200) throw new UserError("Sĩ số tối đa 200.", classSizeMin && classSizeMin > 200 ? "classSizeMin" : "classSizeMax");
+  if (classSizeMin && classSizeMax && classSizeMin > classSizeMax) throw new UserError("Sĩ số “từ” phải nhỏ hơn hoặc bằng “đến”.", "classSizeMax");
+  const short = (k: string, max: number, label: string) => { const v = opt(f, k); if (v && v.length > max) throw new UserError(`${label} tối đa ${max} ký tự.`, k); return v; };
   return {
     programId: req(f, "programId", "chương trình"),
-    name: req(f, "name", "tên khóa"),
-    level: opt(f, "level"),
-    target: opt(f, "target"),
-    description: opt(f, "description"),
-    sessionsMin: int(f, "sessionsMin"),
-    sessionsMax: int(f, "sessionsMax"),
-    sessionsPerWeek: opt(f, "sessionsPerWeek"),
-    durationText: opt(f, "durationText"),
-    sessionHours: hours ? Number(hours) : null,
+    name,
+    level: short("level", 60, "Trình độ"),
+    target: short("target", 60, "Mục tiêu"),
+    description: short("description", 200, "Mô tả"),
+    sessionsMin,
+    sessionsMax,
+    sessionsPerWeek: short("sessionsPerWeek", 10, "Buổi / tuần"),
+    durationText: short("durationText", 30, "Thời lượng"),
+    sessionHours,
     listedPrice,
     priceUnit: str(f, "priceUnit") === "SESSION" ? ("SESSION" as const) : ("COURSE" as const),
-    classSizeMin: int(f, "classSizeMin"),
-    classSizeMax: int(f, "classSizeMax"),
-    coursebook: opt(f, "coursebook"),
+    classSizeMin,
+    classSizeMax,
   };
 }
 
@@ -35,8 +45,10 @@ export async function createCourse(_: ActionResult, f: FormData) {
   return run(async () => {
     const user = await requirePermission("class.manage");
     const data = readCourse(f);
+    const code = str(f, "code").toUpperCase();
+    if (code && !/^[A-Z0-9 -]{2,20}$/.test(code)) throw new UserError("Mã khóa chỉ gồm chữ không dấu, số, dấu cách, gạch (2–20 ký tự).", "code");
     const last = await db.course.findFirst({ where: { programId: data.programId }, orderBy: { order: "desc" } });
-    const c = await db.course.create({ data: { ...data, code: str(f, "code").toUpperCase() || (await nextCourseCode(db, data.programId)), order: (last?.order ?? 0) + 1 } });
+    const c = await db.course.create({ data: { ...data, code: code || (await nextCourseCode(db, data.programId)), order: (last?.order ?? 0) + 1 } });
     await audit(user.id, "create", "Course", c.id);
     return `Đã thêm khóa ${c.name}.`;
   }, PATHS);

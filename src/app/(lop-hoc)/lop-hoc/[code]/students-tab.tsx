@@ -9,9 +9,10 @@ import { ActionForm, ConfirmButton, Field, Grid, ModalButton, RowMenu } from "@/
 import { StudentFields } from "@/components/classes/forms";
 import { leaveEnrollment, removeEnrollment, updateEnrollment, updateStudent } from "@/lib/actions/students";
 import type { classTuition } from "@/lib/tuition/summary";
+import { Pager, pageOf, PAGE_SIZE } from "@/components/ui/pager";
 
 type Cls = { id: string; code: string; name: string };
-type SP = { q?: string; loc?: string };
+type SP = { q?: string; loc?: string; p?: string };
 
 export const initials = (name: string) => {
   const p = name.trim().split(/\s+/);
@@ -36,6 +37,8 @@ export async function StudentsTab({ cls, sp, manage, canStudent, showMoney, tuit
   const filter = sp.loc === "nghi" ? "LEFT" : sp.loc === "tat-ca" ? "ALL" : "ACTIVE";
   const q = sp.q?.trim().toLowerCase();
   const rows = enrollments.filter((e) => (filter === "ALL" || e.status === filter) && (!q || e.student.fullName.toLowerCase().includes(q) || e.student.code.toLowerCase().includes(q) || e.student.parentPhone?.includes(q) || e.student.phone?.includes(q)));
+  const page = pageOf(sp.p);
+  const shown = rows.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
   const count = (st: string) => enrollments.filter((e) => st === "ALL" || e.status === st).length;
   const rate = (sid: string) => {
     const a = attendance.filter((x) => x.studentId === sid);
@@ -78,7 +81,7 @@ export async function StudentsTab({ cls, sp, manage, canStudent, showMoney, tuit
           </thead>
           <tbody className="divide-y divide-slate-100">
             {rows.length === 0 && <tr><td colSpan={11} className="px-4 py-8 text-center text-slate-500">Không có học viên.</td></tr>}
-            {rows.map((e, i) => {
+            {shown.map((e, i) => {
               const s = e.student;
               const r = rate(s.id);
               const d = debt(e.id);
@@ -147,7 +150,8 @@ export async function StudentsTab({ cls, sp, manage, canStudent, showMoney, tuit
           </tbody>
         </table>
       </div>
-      <div className="border-t border-slate-100 px-4 py-3 text-sm text-slate-500">Hiển thị {rows.length} / {enrollments.length} học viên</div>
+      <div className="px-4"><Pager path={base} sp={{ q: sp.q, loc: sp.loc }} page={page} total={rows.length} /></div>
+      <div className="border-t border-slate-100 px-4 py-3 text-sm text-slate-500">Hiển thị {shown.length} / {rows.length} học viên{rows.length !== enrollments.length ? ` (cả lớp ${enrollments.length})` : ""}</div>
     </section>
   );
 }

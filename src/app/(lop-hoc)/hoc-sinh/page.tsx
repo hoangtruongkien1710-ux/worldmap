@@ -14,11 +14,12 @@ import { guardPage } from "@/lib/auth/session";
 import { can } from "@/lib/auth/permissions";
 import { tuitionSheets } from "@/lib/tuition/month";
 import { money } from "@/lib/money";
+import { Pager, pageOf, PAGE_SIZE } from "@/components/ui/pager";
 
 export const metadata = { title: "Học viên" };
 export const dynamic = "force-dynamic";
 
-type Search = { q?: string; lop?: string; tt?: string; gv?: string; ct?: string; kh?: string; dt?: string; vh?: string; hp?: string; xep?: string };
+type Search = { q?: string; lop?: string; tt?: string; gv?: string; ct?: string; kh?: string; dt?: string; vh?: string; hp?: string; xep?: string; p?: string };
 
 export default async function Page({ searchParams }: { searchParams: Promise<Search> }) {
   const user = await guardPage("student.view");
@@ -86,6 +87,8 @@ export default async function Page({ searchParams }: { searchParams: Promise<Sea
       : sp.xep === "no" && showMoney ? debt(b.id) - debt(a.id)
       : sp.xep === "chuyen-can" ? rateOf(a) - rateOf(b)
       : a.code.localeCompare(b.code));
+  const page = pageOf(sp.p);
+  const shown = students.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
   const totalDebt = showMoney ? students.reduce((s, x) => s + debt(x.id), 0) : 0;
   const filtered = !!(q || sp.lop || sp.gv || sp.ct || sp.kh || sp.vh || sp.hp || sp.xep || (sp.tt && sp.tt !== "dang-hoc"));
   const joinMonths = Array.from({ length: 6 }, (_, i) => shiftMonth(thisMonth, -i));
@@ -171,7 +174,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Sea
             </thead>
             <tbody className="divide-y divide-slate-100">
               {students.length === 0 && <tr><td colSpan={8} className="px-4 py-8 text-center text-slate-500">Không có học viên phù hợp.</td></tr>}
-              {students.map((s) => {
+              {shown.map((s) => {
                 const total = s.attendance.length;
                 const present = s.attendance.filter((a) => a.status === "PRESENT").length;
                 const rate = total ? Math.round((present / total) * 100) : null;
@@ -224,6 +227,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Sea
           </table>
         </div>
       </div>
+      <Pager path="/hoc-sinh" sp={sp} page={page} total={students.length} />
       <p className="mt-3 text-xs text-slate-400">Bấm vào tên để xem hồ sơ. Học viên mới chưa ghi danh nằm ở mục “Chưa xếp lớp”.</p>
     </>
   );

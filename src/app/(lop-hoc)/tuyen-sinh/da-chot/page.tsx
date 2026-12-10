@@ -12,11 +12,12 @@ import { can } from "@/lib/auth/permissions";
 import { EntryPay } from "@/components/tuyen-sinh/entry-pay";
 import { loadEntryPays, loadPayAccounts } from "@/lib/leads/pay";
 import { PlaceButton, loadPlaceClasses } from "@/components/tuyen-sinh/place-button";
+import { Pager, pageOf, PAGE_SIZE } from "@/components/ui/pager";
 
 export const metadata = { title: "Học viên đã chốt" };
 export const dynamic = "force-dynamic";
 
-type Search = { q?: string; sale?: string; tt?: string; kh?: string; lop?: string; hv?: string };
+type Search = { q?: string; sale?: string; tt?: string; kh?: string; lop?: string; hv?: string; p?: string };
 const n = (v: number) => v.toLocaleString("vi-VN");
 
 export default async function Page({ searchParams }: { searchParams: Promise<Search> }) {
@@ -36,15 +37,17 @@ export default async function Page({ searchParams }: { searchParams: Promise<Sea
     ...(q ? { lead: { OR: [{ studentName: { contains: q, mode: "insensitive" } }, { studentPhone: { contains: q } }, { parentPhone: { contains: q } }, { code: { contains: q, mode: "insensitive" } }] } } : {}),
   };
   const [entries, sales, courses, classes] = await Promise.all([
-    db.waitlistEntry.findMany({ where, orderBy: { addedAt: "desc" }, take: 300, include: { lead: { select: { code: true, studentName: true, studentId: true, student: { select: { code: true } } } }, course: { select: { code: true, name: true } }, class: { select: { code: true } }, sale: { select: { fullName: true, shortName: true } } } }),
+    db.waitlistEntry.findMany({ where, orderBy: { addedAt: "desc" }, include: { lead: { select: { code: true, studentName: true, studentId: true, student: { select: { code: true } } } }, course: { select: { code: true, name: true } }, class: { select: { code: true } }, sale: { select: { fullName: true, shortName: true } } } }),
     db.user.findMany({ where: { role: "SALE", active: true }, orderBy: { shortName: "asc" }, select: { id: true, fullName: true, shortName: true } }),
     db.course.findMany({ where: { active: true }, orderBy: [{ program: { order: "asc" } }, { order: "asc" }], select: { code: true, name: true } }),
     db.class.findMany({ where: { waitlist: { some: {} }, ...(sp.kh ? { course: { code: sp.kh } } : {}) }, orderBy: { code: "asc" }, select: { code: true } }),
   ]);
   const money = await paidByEntry(entries);
+  const page = pageOf(sp.p);
+  const shown = entries.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
   const canCollect = can(user.role, "tuition.collect");
   const canPlace = can(user.role, "lead.manage");
-  const [pays, accounts, placeClasses] = await Promise.all([loadEntryPays(entries), canCollect ? loadPayAccounts() : Promise.resolve([]), canPlace ? loadPlaceClasses(entries.filter((e) => e.status === "WAITING").map((e) => e.courseId)) : Promise.resolve([])]);
+  const [pays, accounts, placeClasses] = await Promise.all([loadEntryPays(shown), canCollect ? loadPayAccounts() : Promise.resolve([]), canPlace ? loadPlaceClasses(shown.filter((e) => e.status === "WAITING").map((e) => e.courseId)) : Promise.resolve([])]);
   const dt = entries.reduce((s, e) => s + e.fee, 0), paid = entries.reduce((s, e) => s + money.get(e.id)!.paid, 0);
   const sn = (s: { fullName: string; shortName: string | null }) => s.shortName ?? s.fullName;
   const stat = (label: string, v: string, cls?: string) => <div className="card px-4 py-3"><div className="text-xs font-semibold text-slate-500">{label}</div><div className={clsx("text-xl font-extrabold", cls)}>{v}</div></div>;
@@ -74,7 +77,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Sea
           </tr></thead>
           <tbody>
             {entries.length === 0 && <tr><td colSpan={9} className="py-8 text-center text-slate-500">Chưa có học viên nào.</td></tr>}
-            {entries.map((e) => {
+            {shown.map((e) => {
               const m = money.get(e.id)!, debt = e.fee - m.paid;
               return (
                 <tr key={e.id}>
@@ -92,6 +95,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Sea
           </tbody>
         </table>
       </div>
+      <Pager path="/tuyen-sinh/da-chot" sp={sp} page={page} total={entries.length} unit="lượt chốt" />
     </>
   );
 }

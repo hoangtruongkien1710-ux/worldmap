@@ -1,5 +1,5 @@
 import { BookOpen, Presentation, Building2, DoorOpen, Landmark, Pencil, Plus, Tags, Trash2 } from "lucide-react";
-import { ActionForm, ConfirmButton, Field, Grid, ModalButton } from "@/components/ui/modal";
+import { ActionForm, ConfirmButton, Field, Grid, ModalButton, RowMenu } from "@/components/ui/modal";
 import { deleteCatalog, saveCatalog, saveSettings } from "@/lib/actions/admin";
 import { PageHeader } from "@/components/layout/app-shell";
 import { db } from "@/lib/db";
@@ -7,8 +7,8 @@ import { guardPage } from "@/lib/auth/session";
 import { ClassFields } from "@/components/classes/forms";
 import { CourseFields } from "@/components/classes/course-fields";
 import { loadClassOptions } from "@/lib/classes/options";
-import { createClass } from "@/lib/actions/classes";
-import { createCourse } from "@/lib/actions/courses";
+import { createClass, deleteClass, updateClass } from "@/lib/actions/classes";
+import { createCourse, deleteCourse, updateCourse } from "@/lib/actions/courses";
 import { getSettings } from "@/lib/settings";
 import { fmtDate } from "@/lib/dates";
 import Link from "next/link";
@@ -23,8 +23,8 @@ export default async function Page() {
     db.branch.findMany(),
     db.room.findMany({ include: { _count: { select: { classes: { where: { status: "OPEN" } } } } }, orderBy: { name: "asc" } }),
     db.program.findMany({ include: { _count: { select: { courses: true } } }, orderBy: { order: "asc" } }),
-    db.course.findMany({ where: { active: true }, orderBy: [{ program: { order: "asc" } }, { order: "asc" }], select: { id: true, code: true, name: true, listedPrice: true } }),
-    db.class.findMany({ where: { status: "OPEN" }, orderBy: [{ course: { code: "asc" } }, { startDate: "asc" }], select: { id: true, code: true, name: true, startDate: true, maxStudents: true, course: { select: { name: true } }, _count: { select: { enrollments: { where: { status: "ACTIVE" } } } } } }),
+    db.course.findMany({ where: { active: true }, orderBy: [{ program: { order: "asc" } }, { order: "asc" }], include: { _count: { select: { classes: true } } } }),
+    db.class.findMany({ where: { status: "OPEN" }, orderBy: [{ course: { code: "asc" } }, { startDate: "asc" }], include: { course: { select: { name: true } }, schedules: { where: { validTo: null }, orderBy: { weekday: "asc" }, select: { weekday: true, startTime: true, endTime: true } }, _count: { select: { enrollments: { where: { status: "ACTIVE" } } } } } }),
     loadClassOptions(),
   ]);
   const v = (k: string) => String(s[k] ?? "");
@@ -110,7 +110,15 @@ export default async function Page() {
             {courses.map((c) => (
               <li key={c.id} className="flex items-center justify-between gap-2 px-3 py-2">
                 <span className="min-w-0"><span className="font-semibold">{c.name}</span> <span className="text-xs text-slate-500">{c.code}</span></span>
-                <span className="whitespace-nowrap text-slate-600">{c.listedPrice.toLocaleString("vi-VN")}đ</span>
+                <span className="flex items-center gap-1 whitespace-nowrap text-slate-600">{c.listedPrice.toLocaleString("vi-VN")}đ
+                  <RowMenu>
+                    <ModalButton variant="menu" label="Sửa khóa học" icon={<Pencil size={15} />} title={`Sửa khóa ${c.name}`} size="lg">
+                      <ActionForm action={updateCourse.bind(null, c.id)}><CourseFields programs={programs} c={c} /></ActionForm>
+                    </ModalButton>
+                    <ConfirmButton label="Xóa khóa học" icon={<Trash2 size={15} />} title={`Xóa khóa ${c.name}?`}
+                      message={c._count.classes ? `Đã có ${c._count.classes} lớp dùng khóa này nên khóa chỉ bị ẩn khỏi bảng giá, các lớp cũ giữ nguyên.` : "Khóa chưa có lớp nào, sẽ bị xóa hẳn."} action={deleteCourse.bind(null, c.id)} />
+                  </RowMenu>
+                </span>
               </li>
             ))}
           </ul>
@@ -127,7 +135,15 @@ export default async function Page() {
             {classes.map((c) => (
               <li key={c.id} className="flex items-center justify-between gap-2 px-3 py-2">
                 <span className="min-w-0"><Link href={`/lop-hoc/${encodeURIComponent(c.code)}`} className="font-semibold text-brand-700 hover:underline">{c.code}</Link> <span className="text-xs text-slate-500">{c.course?.name ?? c.name} · khai giảng {fmtDate(c.startDate.toISOString().slice(0, 10))}</span></span>
-                <span className="whitespace-nowrap text-slate-600">{c._count.enrollments}{c.maxStudents ? `/${c.maxStudents}` : ""} học viên</span>
+                <span className="flex items-center gap-1 whitespace-nowrap text-slate-600">{c._count.enrollments}{c.maxStudents ? `/${c.maxStudents}` : ""} học viên
+                  <RowMenu>
+                    <ModalButton variant="menu" label="Sửa lớp" icon={<Pencil size={15} />} title={`Sửa lớp ${c.name}`} size="lg">
+                      <ActionForm action={updateClass.bind(null, c.id)}><ClassFields o={options} c={c} /></ActionForm>
+                    </ModalButton>
+                    <ConfirmButton label="Xóa lớp" icon={<Trash2 size={15} />} title={`Xóa lớp ${c.name}?`}
+                      message="Chỉ xóa được lớp chưa điểm danh và chưa thu học phí (ví dụ tạo nhầm). Thao tác này không hoàn tác được." action={deleteClass.bind(null, c.id)} />
+                  </RowMenu>
+                </span>
               </li>
             ))}
           </ul>

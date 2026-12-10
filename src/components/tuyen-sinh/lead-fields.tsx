@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { MoneyInput } from "@/components/ui/money-input";
+import { NameInput } from "@/components/ui/name-input";
 import { Field, Grid } from "@/components/ui/modal";
 import { GENDERS, RELATIONS } from "@/lib/leads/constants";
 
@@ -12,11 +13,11 @@ export function LeadFields({ v, withBirth }: { v?: LeadValue; withBirth?: boolea
   return (
     <>
       <Grid>
-        <Field label="Họ tên học sinh"><input name="studentName" defaultValue={v?.studentName} required maxLength={60} className="input" /></Field>
+        <Field label="Họ tên học sinh"><NameInput name="studentName" label="Họ tên học sinh" defaultValue={v?.studentName} required /></Field>
         <Field label="SĐT học sinh"><input name="studentPhone" defaultValue={v?.studentPhone ?? ""} inputMode="tel" className="input" /></Field>
       </Grid>
       <Grid>
-        <Field label="Họ tên phụ huynh"><input name="parentName" defaultValue={v?.parentName ?? ""} className="input" /></Field>
+        <Field label="Họ tên phụ huynh"><NameInput name="parentName" label="Họ tên phụ huynh" defaultValue={v?.parentName ?? ""} /></Field>
         <Field label="SĐT phụ huynh"><input name="parentPhone" defaultValue={v?.parentPhone ?? ""} inputMode="tel" className="input" /></Field>
       </Grid>
       <Grid cols={3}>

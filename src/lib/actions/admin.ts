@@ -4,7 +4,8 @@ import bcrypt from "bcryptjs";
 import { db } from "@/lib/db";
 import { requirePermission } from "@/lib/auth/session";
 import type { ActionResult } from "@/components/ui/modal";
-import { audit, int, opt, req, run, str, UserError } from "./util";
+import { audit, int, opt, personName, req, run, str, UserError } from "./util";
+import { passwordError } from "@/lib/validate";
 
 /* ---------------- Người dùng ---------------- */
 
@@ -17,15 +18,13 @@ function readRole(f: FormData) {
   return r as (typeof ROLES)[number];
 }
 function checkPassword(p: string) {
-  if (p.length < 8) throw new UserError("Mật khẩu cần ít nhất 8 ký tự.", "password");
+  const e = passwordError(p) ?? (p ? null : "Nhập mật khẩu.");
+  if (e) throw new UserError(e, "password");
   return p;
 }
 
-const NAME_MAX = 60;
 function readName(f: FormData) {
-  const n = req(f, "fullName", "họ tên");
-  if (n.length > NAME_MAX) throw new UserError(`Họ tên tối đa ${NAME_MAX} ký tự.`, "fullName");
-  return n;
+  return personName(f, "fullName", "Họ tên", true);
 }
 
 export async function createUser(_: ActionResult, f: FormData) {
@@ -34,7 +33,7 @@ export async function createUser(_: ActionResult, f: FormData) {
     const username = req(f, "username", "tên đăng nhập").toLowerCase();
     if (!/^[a-z0-9._-]{3,30}$/.test(username)) throw new UserError("Tên đăng nhập chỉ gồm chữ không dấu, số, dấu chấm, gạch (3–30 ký tự).", "username");
     if (await db.user.findUnique({ where: { username }, select: { id: true } })) throw new UserError(`Tên đăng nhập “${username}” đã tồn tại, hãy chọn tên khác.`, "username");
-    const password = checkPassword(str(f, "password"));
+    const password = checkPassword(String(f.get("password") ?? ""));
     const branch = await db.branch.findFirst();
     const u = await db.user.create({
       data: { username, fullName: readName(f), role: readRole(f), phone: opt(f, "phone"), shortName: opt(f, "shortName")?.slice(0, 20) ?? null, passwordHash: await bcrypt.hash(password, 10), branchId: branch?.id },
@@ -68,8 +67,8 @@ export async function setUserActive(userId: string, active: boolean, _: ActionRe
 export async function resetPassword(userId: string, _: ActionResult, f: FormData) {
   return run(async () => {
     const me = await requirePermission("user.manage");
-    const p = checkPassword(str(f, "password"));
-    if (p !== str(f, "password2")) throw new UserError("Hai lần nhập mật khẩu không khớp.", "password2");
+    const p = checkPassword(String(f.get("password") ?? ""));
+    if (p !== String(f.get("password2") ?? "")) throw new UserError("Hai lần nhập mật khẩu không khớp.", "password2");
     await db.user.update({ where: { id: userId }, data: { passwordHash: await bcrypt.hash(p, 10) } });
     await audit(me.id, "reset-password", "User", userId);
     return "Đã đặt lại mật khẩu.";

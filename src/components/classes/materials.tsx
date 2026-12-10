@@ -1,7 +1,6 @@
 import { FileText, Link2, Paperclip, Trash2 } from "lucide-react";
 import { ActionForm, ConfirmButton, Field, ModalButton } from "@/components/ui/modal";
 import { addMaterial, deleteMaterial } from "@/lib/actions/materials";
-import { MATERIAL_ACCEPT, MATERIAL_MAX_MB } from "@/lib/uploads";
 
 type M = { id: string; title: string; url: string | null; fileName: string | null; size: number | null };
 
@@ -20,7 +19,7 @@ export function MaterialsList({ items, courseId, courseName, manage, compact }: 
       {!items.length && !manage && <span className="text-xs text-slate-400">{compact ? "" : "Chưa có tài liệu"}</span>}
       {manage && (
         <ModalButton variant="bare" className="inline-flex items-center gap-1 whitespace-nowrap rounded-lg px-2 py-1 text-xs font-semibold text-brand-600 hover:bg-brand-50"
-          label={items.length ? "Quản lý" : "Thêm tài liệu"} icon={<Paperclip size={13} />} title={`Tài liệu · ${courseName}`} subtitle="Tải file lên hoặc gắn link (Google Drive, website…)" size="md">
+          label={items.length ? "Quản lý" : "Gắn link tài liệu"} icon={<Paperclip size={13} />} title={`Tài liệu · ${courseName}`} subtitle="Gắn link giáo trình / tài liệu (Google Drive, website…)" size="md">
           {items.length > 0 && (
             <ul className="divide-y divide-slate-100 rounded-xl border border-slate-200 text-sm">
               {items.map((m) => (
@@ -36,12 +35,9 @@ export function MaterialsList({ items, courseId, courseName, manage, compact }: 
               ))}
             </ul>
           )}
-          <ActionForm action={addMaterial.bind(null, courseId)} submitLabel="Thêm tài liệu">
-            <Field label="Tên tài liệu" hint="Bỏ trống = lấy theo tên file"><input name="title" maxLength={120} className="input" placeholder="VD: Giáo trình HSK 1 – bài 1–5" /></Field>
-            <Field label="Tải file lên" hint={`PDF, Word, Excel, PowerPoint, ảnh, mp3, zip · tối đa ${MATERIAL_MAX_MB} MB`}>
-              <input type="file" name="file" accept={MATERIAL_ACCEPT} className="input file:mr-3 file:rounded-lg file:border-0 file:bg-brand-50 file:px-3 file:py-1 file:text-brand-700" />
-            </Field>
-            <Field label="Hoặc gắn link"><input name="url" type="url" className="input" placeholder="https://drive.google.com/…" /></Field>
+          <ActionForm action={addMaterial.bind(null, courseId)} submitLabel="Gắn link">
+            <Field label="Tên tài liệu" hint="Bỏ trống = hiện đường link"><input name="title" maxLength={120} className="input" placeholder="VD: Giáo trình HSK 1 – bài 1–5" /></Field>
+            <Field label="Link tài liệu" hint="Bắt đầu bằng http:// hoặc https://"><input name="url" type="url" required maxLength={500} className="input" placeholder="https://drive.google.com/…" /></Field>
           </ActionForm>
         </ModalButton>
       )}
