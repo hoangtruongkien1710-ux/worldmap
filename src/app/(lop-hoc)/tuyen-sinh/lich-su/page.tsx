@@ -3,17 +3,23 @@ import { PageHeader } from "@/components/layout/app-shell";
 import { db } from "@/lib/db";
 import { guardPage } from "@/lib/auth/session";
 import { can } from "@/lib/auth/permissions";
+import { Pager, pageOf } from "@/components/ui/pager";
+
+const SIZE = 20;
 
 export const metadata = { title: "Đợt nhập data" };
 export const dynamic = "force-dynamic";
 
 const dt = (d: Date) => new Intl.DateTimeFormat("vi-VN", { timeZone: "Asia/Ho_Chi_Minh", dateStyle: "short", timeStyle: "short" }).format(d);
 
-export default async function Page() {
+export default async function Page({ searchParams }: { searchParams: Promise<{ p?: string }> }) {
   const user = await guardPage("lead.view");
+  const sp = await searchParams;
+  const page = pageOf(sp.p);
   const manage = can(user.role, "lead.manage");
-  const [batches, grouped] = await Promise.all([
-    db.leadImportBatch.findMany({ orderBy: { importedAt: "desc" }, include: { importedBy: { select: { fullName: true } } } }),
+  const [total, batches, grouped] = await Promise.all([
+    db.leadImportBatch.count(),
+    db.leadImportBatch.findMany({ orderBy: { importedAt: "desc" }, skip: (page - 1) * SIZE, take: SIZE, include: { importedBy: { select: { fullName: true } } } }),
     db.lead.groupBy({ by: ["batchId", "assignedToId"], where: { batchId: { not: null } }, _count: true }),
   ]);
   const sales = await db.user.findMany({ where: { role: "SALE" }, select: { id: true, shortName: true, fullName: true } });
@@ -42,6 +48,7 @@ export default async function Page() {
           </tbody>
         </table>
       </div>
+      <Pager path="/tuyen-sinh/lich-su" sp={sp} page={page} total={total} size={SIZE} unit="đợt nhập" />
     </>
   );
 }

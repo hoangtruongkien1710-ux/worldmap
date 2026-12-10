@@ -8,16 +8,20 @@ import { can } from "@/lib/auth/permissions";
 import { fmtDate, todayVN } from "@/lib/dates";
 import { paidByEntry } from "@/lib/leads/board";
 import { placeWaitlist } from "@/lib/actions/leads";
+import { Pager, pageOf } from "@/components/ui/pager";
+
+const SIZE = 30;
 
 export const metadata = { title: "Học viên chờ lớp" };
 export const dynamic = "force-dynamic";
 
 const day = (d: Date | null | undefined) => (d ? fmtDate(d.toISOString().slice(0, 10)) : "—");
 
-export default async function Page({ params, searchParams }: { params: Promise<{ course: string }>; searchParams: Promise<{ sale?: string }> }) {
+export default async function Page({ params, searchParams }: { params: Promise<{ course: string }>; searchParams: Promise<{ sale?: string; p?: string }> }) {
   const user = await guardPage("lead.view");
   const code = decodeURIComponent((await params).course);
-  const { sale } = await searchParams;
+  const sp = await searchParams;
+  const { sale } = sp;
   const course = await db.course.findUnique({ where: { code } });
   if (!course) notFound();
   const manage = can(user.role, "lead.manage");
@@ -30,6 +34,11 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   ]);
   const money = await paidByEntry(entries);
   const waiting = entries.filter((e) => e.status === "WAITING");
+  // Đang chờ lên trước, đã xếp lớp sau; mỗi trang 30 dòng, tick chọn theo trang đang xem.
+  const ordered = [...waiting, ...entries.filter((e) => e.status !== "WAITING")];
+  const page = pageOf(sp.p);
+  const shown = ordered.slice((page - 1) * SIZE, page * SIZE);
+  const pager = <Pager path={`/tuyen-sinh/si-so/${encodeURIComponent(code)}`} sp={{ sale, p: sp.p }} page={page} total={ordered.length} size={SIZE} />;
   const sn = (s: { fullName: string; shortName: string | null }) => s.shortName ?? s.fullName;
   const row = (e: (typeof entries)[number], tick: boolean) => (
     <tr key={e.id}>
@@ -51,15 +60,17 @@ export default async function Page({ params, searchParams }: { params: Promise<{
               <Field label="Ngày vào học"><input type="date" name="joinDate" defaultValue={todayVN()} required className="input" /></Field>
               <div className="self-end pb-2 text-sm">{classes.length === 0 && <Link className="font-semibold text-brand-700 underline" href="/lop-hoc">Chưa có lớp mở: tạo lớp mới</Link>}</div>
             </Grid>
-            <div className="xl-wrap"><table className="xl min-w-[760px]"><thead>{head}</thead><tbody>{waiting.map((e) => row(e, true))}{entries.filter((e) => e.status === "PLACED").map((e) => row(e, false))}</tbody></table></div>
+            <div className="xl-wrap"><table className="xl min-w-[760px]"><thead>{head}</thead><tbody>{shown.map((e) => row(e, e.status === "WAITING"))}</tbody></table></div>
+            {pager}
             <p className="text-xs text-slate-500">Học viên đã đóng tiền thì tick rồi chọn lớp. Hệ thống tạo hồ sơ học viên (nếu chưa có) và ghi danh vào lớp. Thu học phí ở màn Học viên đã chốt hoặc trong hồ sơ từng học viên.</p>
           </div>
         </ActionForm>
       ) : (
         <div className="xl-wrap"><table className="xl min-w-[760px]"><thead>{head}</thead><tbody>
           {entries.length === 0 && <tr><td colSpan={9} className="py-8 text-center text-slate-500">Không có học viên.</td></tr>}
-          {entries.map((e) => row(e, false))}</tbody></table></div>
+          {shown.map((e) => row(e, false))}</tbody></table></div>
       )}
+      {!(manage && waiting.length > 0) && pager}
     </>
   );
 }
