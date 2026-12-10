@@ -47,7 +47,12 @@ function explain(e: unknown): string {
 }
 
 /* ---- Đọc form ---- */
-export const str = (f: FormData, k: string) => String(f.get(k) ?? "").trim();
+/** Đọc ô chữ (bỏ khoảng trắng đầu/cuối). Mọi ô chữ đều không được có 2 dấu cách liền nhau. */
+export const str = (f: FormData, k: string) => {
+  const v = String(f.get(k) ?? "").trim();
+  if (/ {2,}/.test(v)) throw new UserError("Không được gõ 2 dấu cách liền nhau.", k);
+  return v;
+};
 export const opt = (f: FormData, k: string) => str(f, k) || null;
 export function req(f: FormData, k: string, label: string) {
   const v = str(f, k);

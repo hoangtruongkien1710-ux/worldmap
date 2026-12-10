@@ -9,9 +9,9 @@ export function NameInput({ label = "Họ tên", className, onChange, ...props }
   const [err, setErr] = useState<string | null>(null);
   return (
     <>
-      <input {...props} type="text" aria-invalid={!!err}
+      <input {...props} type="text" aria-invalid={!!err} data-own-check=""
         className={clsx("input", err && "!border-rose-400 !ring-rose-100", className)}
-        onChange={(e) => { const m = nameError(e.target.value.trim(), label); setErr(m); e.target.setCustomValidity(m ?? ""); onChange?.(e); }} />
+        onChange={(e) => { const v = e.target.value; const m = / {2,}/.test(v) ? `${label} không được có 2 dấu cách liền nhau.` : nameError(v.trim(), label); setErr(m); e.target.setCustomValidity(m ?? ""); onChange?.(e); }} />
       {err && <span className="mt-1 block text-xs font-medium text-rose-600">{err}</span>}
     </>
   );

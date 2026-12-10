@@ -12,7 +12,7 @@ export function PasswordInput({ className, validate, onChange, ...props }: Omit<
   return (
     <span className={clsx("relative block", className)}>
       <span className="relative block">
-        <input {...props} type={show ? "text" : "password"} aria-invalid={!!err}
+        <input {...props} type={show ? "text" : "password"} aria-invalid={!!err} data-own-check=""
           className={clsx("input w-full", err && "!border-rose-400 !ring-rose-100")} style={{ paddingRight: 42 }}
           onChange={(e) => { if (validate) { const m = passwordError(e.target.value); setErr(m); e.target.setCustomValidity(m ?? ""); } onChange?.(e); }} />
         <button type="button" onClick={() => setShow((v) => !v)} tabIndex={-1}

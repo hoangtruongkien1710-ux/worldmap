@@ -89,6 +89,10 @@ export function ModalButton({
  * Form trong popup: gọi server action, báo lỗi tại chỗ, thành công thì đóng popup và tải lại dữ liệu.
  * Khi lỗi: giữ nguyên mọi ô đã nhập, chỉ tô đỏ + hiện lời nhắn ở đúng ô sai (nếu máy chủ chỉ ra ô).
  */
+const TEXT_TYPES = new Set(["text", "search", "tel", "email", "url"]);
+const DOUBLE_SPACE = / {2,}/;
+const DOUBLE_SPACE_MSG = "Không được gõ 2 dấu cách liền nhau.";
+
 export function ActionForm({
   action, children, submitLabel = "Lưu", danger, className, keepOpen,
 }: { action: FormAction; children: React.ReactNode; submitLabel?: string; danger?: boolean; className?: string; keepOpen?: boolean }) {
@@ -129,6 +133,12 @@ export function ActionForm({
   // Sửa lại ô sai thì bỏ đánh dấu.
   const onInput = (e: React.FormEvent<HTMLFormElement>) => {
     const t = e.target as HTMLInputElement;
+    // Mọi ô chữ: không cho gõ 2 dấu cách liền nhau, báo ngay (ô tên/mật khẩu tự kiểm riêng).
+    if ((t.tagName === "TEXTAREA" || (t.tagName === "INPUT" && TEXT_TYPES.has(t.type))) && !t.hasAttribute("data-own-check")) {
+      const two = DOUBLE_SPACE.test(t.value);
+      t.setCustomValidity(two ? DOUBLE_SPACE_MSG : "");
+      if (two) t.reportValidity();
+    }
     if (bad && t.name === bad) {
       t.removeAttribute("aria-invalid"); t.removeAttribute("data-bad");
       setBad(undefined);
