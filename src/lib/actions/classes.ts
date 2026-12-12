@@ -4,7 +4,7 @@ import { redirect } from "next/navigation";
 import { db } from "@/lib/db";
 import { requirePermission } from "@/lib/auth/session";
 import { planSessions, type ScheduleRule } from "@/lib/schedule/generate";
-import { syncClassSessions } from "@/lib/schedule/sync";
+import { refitClassEnd, syncClassSessions } from "@/lib/schedule/sync";
 import { addDays, todayVN, toDate, toDay, WEEKDAY_LONG } from "@/lib/dates";
 import type { ActionResult } from "@/components/ui/modal";
 import { nextClassCode } from "@/lib/codes";
@@ -156,6 +156,8 @@ export async function updateClass(classId: string, _: ActionResult, f: FormData)
         data: { ...data, startDate: toDate(data.startDate), endDate: endDate ? toDate(endDate) : null },
       });
       await syncClassSessions(tx, classId, { from: effective, to: endDate ?? addDays(today, 90) });
+      // Buổi đã cho nghỉ không tính vào số buổi: kéo ngày kết thúc cho đủ.
+      await refitClassEnd(tx, classId);
     });
     await audit(user.id, "update", "Class", classId);
     return "Đã lưu thay đổi của lớp.";

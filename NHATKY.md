@@ -33,3 +33,4 @@
 - 2026-12-12: Điểm danh: bấm thẳng ô C/P/V từng học viên để sửa (cả buổi đã lưu, action setAttendanceOne), menu ⋮ mỗi buổi có Điểm danh/Sửa điểm danh. Lịch học hiện mọi lớp (bỏ ngưỡng số buổi). Bảng sĩ số + Excel: mỗi lớp một hàng (sĩ số = đã xếp/tối đa của lớp, tô màu theo lớp), thêm cột Lớp học, hàng 'Chưa xếp lớp' mỗi khóa; tổng cuối không đổi.
 - 2026-12-12: Bảng sĩ số trả về dạng mỗi khóa một hàng như trước (bỏ phần theo lớp của 2b88173, Excel cũng vậy); nút Xếp lớp chuyển lên cột đầu, cố định khi cuộn ngang.
 - 2026-12-12: Bảng sĩ số: cột Khóa học chỉ còn tên khóa và mỗi lớp một dòng 'mã lớp · sĩ số/tối đa HV'.
+- 2026-12-12: Cho nghỉ buổi theo lịch thì lớp có số buổi cố định tự thêm buổi sau buổi cuối và lùi ngày kết thúc; khôi phục thì bỏ buổi đã thêm (refitClassEnd, endWithCancels + test). Buổi bù/thêm không tính. Sửa lớp cũng tính lại theo cách này. Trang lớp ghi 'đã học X/Y buổi · khoảng Z tháng'.

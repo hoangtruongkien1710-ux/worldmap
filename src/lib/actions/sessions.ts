@@ -2,7 +2,8 @@
 
 import { db } from "@/lib/db";
 import { requirePermission } from "@/lib/auth/session";
-import { todayVN, toDate } from "@/lib/dates";
+import { fmtDate, todayVN, toDate } from "@/lib/dates";
+import { refitClassEnd } from "@/lib/schedule/sync";
 import type { ActionResult } from "@/components/ui/modal";
 import type { AttendanceStatus } from "@prisma/client";
 import { audit, day, opt, req, run, str, time, UserError } from "./util";
@@ -69,7 +70,7 @@ export async function cancelSession(sessionId: string, _: ActionResult, f: FormD
     const user = await requirePermission("class.manage");
     const reason = req(f, "cancelReason", "lý do nghỉ");
     if (reason.length > 200) throw new UserError(`Lý do nghỉ tối đa 200 ký tự (đang có ${reason.length}).`, "cancelReason");
-    const was = await db.session.findUniqueOrThrow({ where: { id: sessionId }, select: { status: true } });
+    const was = await db.session.findUniqueOrThrow({ where: { id: sessionId }, select: { status: true, classId: true } });
     if (was.status === "CANCELLED") {
       await db.session.update({ where: { id: sessionId }, data: { cancelReason: reason } });
       await audit(user.id, "cancel-reason", "Session", sessionId, { reason });
@@ -77,21 +78,25 @@ export async function cancelSession(sessionId: string, _: ActionResult, f: FormD
     }
     const n = await db.attendance.count({ where: { sessionId } });
     if (n && !f.get("confirmClear")) throw new UserError("Buổi này đã có điểm danh. Tích ô xác nhận để xóa điểm danh và cho nghỉ.");
-    await db.$transaction([
-      db.attendance.deleteMany({ where: { sessionId } }),
-      db.session.update({ where: { id: sessionId }, data: { status: "CANCELLED", cancelReason: reason } }),
-    ]);
-    await audit(user.id, "cancel", "Session", sessionId, { reason });
-    return "Đã cho nghỉ buổi học.";
+    const fit = await db.$transaction(async (tx) => {
+      await tx.attendance.deleteMany({ where: { sessionId } });
+      await tx.session.update({ where: { id: sessionId }, data: { status: "CANCELLED", cancelReason: reason } });
+      return refitClassEnd(tx, was.classId);
+    });
+    await audit(user.id, "cancel", "Session", sessionId, { reason, endDate: fit?.end });
+    return `Đã cho nghỉ buổi học.${fit && fit.end !== fit.old ? ` Lớp tự thêm buổi để đủ số buổi, kết thúc ${fmtDate(fit.end)}.` : ""}`;
   }, PATHS);
 }
 
 export async function restoreSession(sessionId: string, _: ActionResult) {
   return run(async () => {
     const user = await requirePermission("class.manage");
-    await db.session.update({ where: { id: sessionId }, data: { status: "SCHEDULED", cancelReason: null } });
-    await audit(user.id, "restore", "Session", sessionId);
-    return "Đã khôi phục buổi học.";
+    const fit = await db.$transaction(async (tx) => {
+      const s = await tx.session.update({ where: { id: sessionId }, data: { status: "SCHEDULED", cancelReason: null } });
+      return refitClassEnd(tx, s.classId);
+    });
+    await audit(user.id, "restore", "Session", sessionId, { endDate: fit?.end });
+    return `Đã khôi phục buổi học.${fit && fit.end !== fit.old ? ` Bỏ buổi đã tự thêm, lớp kết thúc ${fmtDate(fit.end)}.` : ""}`;
   }, PATHS);
 }
 

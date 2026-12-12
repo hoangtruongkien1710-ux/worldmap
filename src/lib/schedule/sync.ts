@@ -1,6 +1,7 @@
 import type { Prisma, PrismaClient } from "@prisma/client";
-import { toDate, toDay } from "../dates";
+import { addDays, toDate, toDay } from "../dates";
 import { planSessions } from "./generate";
+import { endWithCancels, sessionKey } from "./extend";
 
 type Tx = PrismaClient | Prisma.TransactionClient;
 
@@ -34,4 +35,29 @@ export async function syncClassSessions(db: Tx, classId: string, range: { from: 
     skipDuplicates: true,
   });
   return res.count;
+}
+
+/**
+ * Lớp có số buổi cố định: tính lại ngày kết thúc sao cho đủ số buổi, BỎ QUA buổi theo lịch đã cho nghỉ.
+ * Kéo dài → sinh thêm buổi theo lịch; rút lại (khôi phục buổi nghỉ) → xóa buổi theo lịch thừa ở cuối chưa điểm danh.
+ * Buổi học bù / buổi thêm (MAKEUP, MANUAL) không tính và không bị đụng tới.
+ */
+export async function refitClassEnd(db: Tx, classId: string) {
+  const cls = await db.class.findUniqueOrThrow({ where: { id: classId }, include: { schedules: true } });
+  if (!cls.totalSessions) return null;
+  const off = await db.session.findMany({ where: { classId, source: "SCHEDULE", status: "CANCELLED" }, select: { date: true, startTime: true } });
+  const rules = cls.schedules.map((s) => ({ weekday: s.weekday, startTime: s.startTime, endTime: s.endTime, validFrom: toDay(s.validFrom), validTo: s.validTo ? toDay(s.validTo) : null }));
+  const start = toDay(cls.startDate);
+  let end = endWithCancels(rules, start, cls.totalSessions, new Set(off.map((s) => sessionKey(toDay(s.date), s.startTime))));
+  if (!end) return null;
+  const old = cls.endDate ? toDay(cls.endDate) : null;
+  if (old && end < old) {
+    await db.session.deleteMany({ where: { classId, source: "SCHEDULE", status: "SCHEDULED", date: { gt: toDate(end) }, attendance: { none: {} } } });
+    // Buổi thừa đã điểm danh thì giữ lại, ngày kết thúc theo buổi đó.
+    const kept = await db.session.findFirst({ where: { classId, source: "SCHEDULE", date: { gt: toDate(end) } }, orderBy: { date: "desc" }, select: { date: true } });
+    if (kept) end = toDay(kept.date);
+  }
+  if (end !== old) await db.class.update({ where: { id: classId }, data: { endDate: toDate(end) } });
+  if (!old || end > old) await syncClassSessions(db, classId, { from: old ? addDays(old, 1) : start, to: end });
+  return { old, end };
 }

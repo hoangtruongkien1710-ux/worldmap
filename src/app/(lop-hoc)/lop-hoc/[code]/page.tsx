@@ -6,7 +6,8 @@ import { ArrowLeft, CalendarDays, CalendarPlus, ClipboardCheck, Flag, HandCoins,
 import { db } from "@/lib/db";
 import { guardPage } from "@/lib/auth/session";
 import { can } from "@/lib/auth/permissions";
-import { fmtDate, todayVN, WEEKDAY_SHORT } from "@/lib/dates";
+import { fmtDate, todayVN, toDate, toDay, WEEKDAY_SHORT } from "@/lib/dates";
+import { monthsBetween } from "@/lib/schedule/extend";
 import { money } from "@/lib/money";
 import { classTuition } from "@/lib/tuition/summary";
 import { loadClassOptions } from "@/lib/classes/options";
@@ -47,6 +48,8 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   const tuition = money_ ? await classTuition(c.id, today) : [];
 
   const options = manage ? await loadClassOptions() : null;
+  const learned = c.totalSessions ? await db.session.count({ where: { classId: c.id, status: "SCHEDULED", date: { lte: toDate(today) } } }) : 0;
+  const months = c.endDate ? String(monthsBetween(toDay(c.startDate), toDay(c.endDate))).replace(".", ",") : null;
 
   const sched = c.schedules.map((s) => `${WEEKDAY_SHORT[s.weekday]} ${s.startTime}–${s.endTime}`).join(" · ");
   const href = (t: string) => `/lop-hoc/${c.code}${t ? `?tab=${t}` : ""}`;
@@ -70,7 +73,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
               <span className="inline-flex items-center gap-1"><CalendarDays size={14} className="text-slate-400" />{sched || "Chưa có lịch"}</span>
               <span className="inline-flex items-center gap-1"><User size={14} className="text-slate-400" />{c.teacher?.fullName ?? "Chưa phân công"}</span>
               <span className="inline-flex items-center gap-1"><MapPin size={14} className="text-slate-400" />{c.room?.name ?? "—"}</span>
-              <span className="inline-flex items-center gap-1"><Flag size={14} className="text-slate-400" />Từ {fmtDate(c.startDate)}{c.endDate ? ` đến ${fmtDate(c.endDate)}` : ""}</span>
+              <span className="inline-flex items-center gap-1"><Flag size={14} className="text-slate-400" />Từ {fmtDate(c.startDate)}{c.endDate ? ` đến ${fmtDate(c.endDate)}` : ""}{c.totalSessions ? ` · đã học ${learned}/${c.totalSessions} buổi` : ""}{months ? ` · khoảng ${months} tháng` : ""}</span>
               {money_ && (
                 <span className="inline-flex items-center gap-1.5">
                   <span className="badge bg-amber-50 text-amber-700">{c.feeMode === "PER_SESSION" ? "Theo số buổi học" : `Trọn khóa${c.totalSessions ? ` ${c.totalSessions} buổi` : ""}`}</span>
