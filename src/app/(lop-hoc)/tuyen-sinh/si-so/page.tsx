@@ -3,8 +3,7 @@ import { PageHeader } from "@/components/layout/app-shell";
 import { ExportLink } from "@/components/accounting/export-link";
 import { FilterForm } from "@/components/classes/filter-form";
 import { guardPage } from "@/lib/auth/session";
-import { loadBoard, type BoardRow, type BoardClass } from "@/lib/leads/board";
-import { fmtDate } from "@/lib/dates";
+import { loadBoard, type BoardRow } from "@/lib/leads/board";
 import { PlaceCourseButton, loadPlaceClasses, loadWaiting } from "@/components/tuyen-sinh/place-button";
 
 /** Màu cả hàng theo sĩ số so với sĩ số tối thiểu / tối đa: thiếu, đủ, thừa. */
@@ -15,13 +14,6 @@ const FILL: Record<"thieu" | "du" | "thua", { label: string; row: string; dot: s
 };
 const fill = (s: BoardRow["status"]) => (s === "over" ? "thua" : s === "need" ? "thieu" : "du");
 
-/** Thời gian lớp tồn tại: khai giảng → buổi cuối (theo số buổi và lịch tuần), kèm số tháng. */
-function period(k: BoardClass) {
-  if (!k.end) return `từ ${fmtDate(k.start)} · học theo buổi`;
-  const days = (Date.parse(k.end) - Date.parse(k.start)) / 86400000;
-  const months = Math.max(0.5, Math.round((days / 30.44) * 2) / 2);
-  return `${fmtDate(k.start)} → ${fmtDate(k.end)} · ${k.totalSessions} buổi ≈ ${String(months).replace(".", ",")} tháng`;
-}
 import { can } from "@/lib/auth/permissions";
 
 export const metadata = { title: "Bảng sĩ số" };
@@ -71,11 +63,11 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ d
                 <tr key={r.courseId} className={FILL[fill(r.status)].row}>
                   {manage && <td className="xl-fix whitespace-nowrap text-center" style={{ width: PW, minWidth: PW, maxWidth: PW }}>{r.waiting > 0 && <PlaceCourseButton courseId={r.courseId} courseName={r.name} classes={placeClasses} entries={waitingAll} />}</td>}
                   <td className="xl-fix font-semibold" style={{ ...fix2, borderLeft: `4px solid ${r.color}` }}>
-                    <Link className="text-brand-700 hover:underline" href={`/tuyen-sinh/si-so/${r.code}`}>{r.name}</Link><div className="text-[11px] font-normal text-slate-500">{r.code}</div>
+                    <Link className="text-brand-700 hover:underline" href={`/tuyen-sinh/si-so/${r.code}`}>{r.name}</Link>
                     {r.classes.length > 0 ? (
                       <ul className="mt-1 space-y-0.5 text-[11px] font-normal text-slate-600">
                         {r.classes.map((k) => (
-                          <li key={k.id}><Link href={`/lop-hoc/${encodeURIComponent(k.code)}`} className="font-semibold text-slate-700 hover:underline">{k.code}</Link> · {k.enrolled}{k.max ? `/${k.max}` : ""} HV{k.schedule ? ` · ${k.schedule}` : ""}<span className="block text-slate-500">{period(k)}</span></li>
+                          <li key={k.id}><Link href={`/lop-hoc/${encodeURIComponent(k.code)}`} className="font-semibold text-slate-700 hover:underline">{k.code}</Link> · {k.enrolled}{k.max ? `/${k.max}` : ""} HV</li>
                         ))}
                       </ul>
                     ) : <div className="mt-1 text-[11px] font-normal text-slate-400">Chưa có lớp đang mở</div>}
