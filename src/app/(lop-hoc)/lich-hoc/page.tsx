@@ -8,6 +8,7 @@ import { can } from "@/lib/auth/permissions";
 import { PageHeader } from "@/components/layout/app-shell";
 import { db } from "@/lib/db";
 import { guardPage } from "@/lib/auth/session";
+import { clashesInRange } from "@/lib/schedule/clash-db";
 import { addDays, fmtDate, mondayOf, todayVN, toDate, toDay, WEEKDAY_LONG, weekday } from "@/lib/dates";
 
 export const metadata = { title: "Lịch học" };
@@ -30,6 +31,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ t
     include: { class: { include: { teacher: true, room: true, _count: { select: { enrollments: { where: { status: "ACTIVE" } } } } } }, _count: { select: { attendance: true } } },
     orderBy: [{ date: "asc" }, { startTime: "asc" }],
   });
+  const clashes = await clashesInRange(db, days[0], days[6]);
   const link = (o: { tuan?: string; gv?: string | null }) => {
     const u = new URLSearchParams();
     const t = o.tuan ?? monday;
@@ -114,6 +116,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ t
                       {s.source === "MANUAL" && s.taughtContent && <div className="text-slate-600">{s.taughtContent}</div>}
                       <div className="mt-0.5 flex items-center gap-1 text-slate-500"><MapPin size={11} />{s.class.room?.name ?? "—"} · {s.class._count.enrollments} HV</div>
                       <div className="flex items-center gap-1 text-slate-500"><User size={11} />{s.class.teacher?.fullName ?? "—"}</div>
+                      {!cancelled && clashes.get(s.id) && <div className="mt-1 rounded bg-rose-600 px-1.5 py-0.5 text-[11px] font-semibold text-white" title={clashes.get(s.id)!.join("\n")}>⚠ {clashes.get(s.id)!.join("; ")}</div>}
                       {cancelled ? <div className="mt-1 text-slate-600"><b>Nghỉ</b>{s.cancelReason ? ` · ${s.cancelReason}` : ""}</div>
                         : d <= today && (d < today || marked) ? <Link href={`/lop-hoc/${s.class.code}?tab=diem-danh&thang=${d.slice(0, 7)}`} title="Bấm để điểm danh hoặc sửa lại" className={clsx("mt-1 inline-block font-semibold hover:underline", marked ? "text-green-700" : "text-amber-600")}>{marked ? "Đã điểm danh · sửa" : "Chưa điểm danh"}</Link> : null}
                     </div>

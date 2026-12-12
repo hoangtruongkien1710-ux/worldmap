@@ -4,6 +4,8 @@ import { db } from "@/lib/db";
 import { requirePermission } from "@/lib/auth/session";
 import { fmtDate, todayVN, toDate } from "@/lib/dates";
 import { refitClassEnd } from "@/lib/schedule/sync";
+import { loadClashItems } from "@/lib/schedule/clash-db";
+import { findClashes } from "@/lib/schedule/clash";
 import type { ActionResult } from "@/components/ui/modal";
 import type { AttendanceStatus } from "@prisma/client";
 import { audit, day, opt, req, run, str, time, UserError } from "./util";
@@ -84,7 +86,8 @@ export async function cancelSession(sessionId: string, _: ActionResult, f: FormD
       return refitClassEnd(tx, was.classId);
     });
     await audit(user.id, "cancel", "Session", sessionId, { reason, endDate: fit?.end });
-    return `Đã cho nghỉ buổi học.${fit && fit.end !== fit.old ? ` Lớp tự thêm buổi để đủ số buổi, kết thúc ${fmtDate(fit.end)}.` : ""}`;
+    const warn = fit?.clashes.length ? ` CẢNH BÁO: buổi tự thêm bị trùng – ${fit.clashes.join("; ")}. Hãy đổi giờ hoặc phòng.` : "";
+    return `Đã cho nghỉ buổi học.${fit && fit.end !== fit.old ? ` Lớp tự thêm buổi để đủ số buổi, kết thúc ${fmtDate(fit.end)}.` : ""}${warn}`;
   }, PATHS);
 }
 
@@ -112,6 +115,11 @@ export async function addSession(classIdArg: string | null, _: ActionResult, f: 
     const source = str(f, "source") === "MANUAL" ? "MANUAL" : "MAKEUP";
     const clash = await db.session.findFirst({ where: { classId, date: toDate(date), startTime } });
     if (clash) throw new UserError("Lớp đã có buổi học vào giờ này.");
+    // Không cho buổi bù / buổi thêm trùng phòng hoặc giáo viên với lớp khác cùng ngày, giờ giao nhau.
+    const cls = await db.class.findUniqueOrThrow({ where: { id: classId }, select: { code: true, roomId: true, teacherId: true, room: { select: { name: true } }, teacher: { select: { fullName: true } } } });
+    const mine = { id: "new", classId, classCode: cls.code, date, startTime, endTime, roomId: cls.roomId, roomName: cls.room?.name, teacherId: cls.teacherId, teacherName: cls.teacher?.fullName };
+    const hit = findClashes([mine], await loadClashItems(db, date, date)).get("new");
+    if (hit) throw new UserError(`Không lưu được: ${hit.join("; ")} ngày ${fmtDate(date)}. Hãy chọn giờ khác.`, "startTime");
     const s = await db.session.create({ data: { classId, date: toDate(date), startTime, endTime, source, taughtContent: opt(f, "taughtContent") } });
     await audit(user.id, "create", "Session", s.id, { source });
     return source === "MAKEUP" ? "Đã thêm buổi học bù." : "Đã thêm buổi học.";

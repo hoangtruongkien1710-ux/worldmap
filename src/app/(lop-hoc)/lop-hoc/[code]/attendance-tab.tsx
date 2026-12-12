@@ -9,6 +9,7 @@ import { AllPresentButton } from "@/components/classes/client";
 import { deleteSession, restoreSession, saveAttendance } from "@/lib/actions/sessions";
 import { Avatar } from "./students-tab";
 import { AttendanceCell } from "@/components/classes/attendance-cell";
+import { clashesInRange } from "@/lib/schedule/clash-db";
 
 const MARK: Record<string, { t: string; cls: string; label: string }> = {
   PRESENT: { t: "C", cls: "bg-emerald-50 text-emerald-700", label: "Có mặt" },
@@ -40,6 +41,7 @@ export async function AttendanceTab({ cls, month: m, canTake, manage }: {
       orderBy: { student: { fullName: "asc" } },
     }),
   ]);
+  const clashes = await clashesInRange(db, from, to);
   const held = sessions.filter((s) => s.status === "SCHEDULED");
   const past = held.filter((s) => toDay(s.date) <= today);
   const inSession = (e: (typeof enrollments)[number], d: Date) => e.joinDate <= d && (!e.leaveDate || e.leaveDate >= d);
@@ -79,6 +81,7 @@ export async function AttendanceTab({ cls, month: m, canTake, manage }: {
                     <span className={clsx("block leading-tight", d === today && "text-brand-600")}>
                       <span className="block font-medium text-slate-400">{WEEKDAY_SHORT[weekday(d)]}</span>
                       <span className={clsx("block font-bold", off ? "text-slate-300 line-through" : d <= today ? "text-slate-800" : "text-slate-400")}>{fmtDate(d).slice(0, 5)}</span>
+                      {!off && clashes.get(s.id) && <span className="mt-0.5 block rounded bg-rose-600 px-1 text-[10px] font-semibold text-white" title={clashes.get(s.id)!.join("\n")}>⚠ Trùng</span>}
                     </span>
                   );
                   const marked = s.attendance.length > 0;

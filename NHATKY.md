@@ -34,3 +34,4 @@
 - 2026-12-12: Bảng sĩ số trả về dạng mỗi khóa một hàng như trước (bỏ phần theo lớp của 2b88173, Excel cũng vậy); nút Xếp lớp chuyển lên cột đầu, cố định khi cuộn ngang.
 - 2026-12-12: Bảng sĩ số: cột Khóa học chỉ còn tên khóa và mỗi lớp một dòng 'mã lớp · sĩ số/tối đa HV'.
 - 2026-12-12: Cho nghỉ buổi theo lịch thì lớp có số buổi cố định tự thêm buổi sau buổi cuối và lùi ngày kết thúc; khôi phục thì bỏ buổi đã thêm (refitClassEnd, endWithCancels + test). Buổi bù/thêm không tính. Sửa lớp cũng tính lại theo cách này. Trang lớp ghi 'đã học X/Y buổi · khoảng Z tháng'.
+- 2026-12-12: Chặn trùng phòng/giáo viên theo ngày cụ thể khi thêm buổi bù/buổi thêm; buổi tự thêm khi cho nghỉ nếu trùng thì vẫn thêm nhưng báo cảnh báo; Lịch học và tab Điểm danh đánh dấu ⚠ buổi trùng (src/lib/schedule/clash.ts + test). Tính lại ngày kết thúc IM3-2611 (03/02 → 05/02/2027) theo yêu cầu, có sao lưu DB trước.

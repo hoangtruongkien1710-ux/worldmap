@@ -2,6 +2,8 @@ import type { Prisma, PrismaClient } from "@prisma/client";
 import { addDays, toDate, toDay } from "../dates";
 import { planSessions } from "./generate";
 import { endWithCancels, sessionKey } from "./extend";
+import { findClashes } from "./clash";
+import { loadClashItems } from "./clash-db";
 
 type Tx = PrismaClient | Prisma.TransactionClient;
 
@@ -58,6 +60,16 @@ export async function refitClassEnd(db: Tx, classId: string) {
     if (kept) end = toDay(kept.date);
   }
   if (end !== old) await db.class.update({ where: { id: classId }, data: { endDate: toDate(end) } });
-  if (!old || end > old) await syncClassSessions(db, classId, { from: old ? addDays(old, 1) : start, to: end });
-  return { old, end };
+  const clashes: string[] = [];
+  if (!old || end > old) {
+    const from = old ? addDays(old, 1) : start;
+    await syncClassSessions(db, classId, { from, to: end });
+    // Buổi vừa tự thêm vẫn giữ, nhưng báo nếu trùng phòng / giáo viên với lớp khác.
+    const items = await loadClashItems(db, from, end);
+    for (const [id, why] of findClashes(items.filter((i) => i.classId === classId), items)) {
+      const s = items.find((i) => i.id === id)!;
+      clashes.push(`buổi ${s.date.split("-").reverse().join("/")} ${s.startTime}: ${why.join(", ")}`);
+    }
+  }
+  return { old, end, clashes };
 }
