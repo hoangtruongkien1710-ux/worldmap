@@ -38,3 +38,4 @@
 - 2026-12-12: kinhnghiemappmau.md thêm mục 13 (bài học WorldMap) và 14 (tiêu chuẩn bắt buộc). Rà toàn app (KIEMTRA-TOANAPP.md): giới hạn độ dài mọi ô chữ theo bảng FIELD_MAX (ô nhập + máy chủ), kiểm SĐT 8–15 số, giờ 24h ở thêm buổi bù, ẩn mật khẩu mẫu ở trang Người dùng, giải nghĩa lỗi P2011.
 - 12/12/2026: Xử lý a–j: báo rõ khi xóa sale còn hồ sơ; cảnh báo học viên trùng giờ khi xếp lớp; giới hạn độ dài 48 cột ở DB + tìm không dấu (2 migration, đã sao lưu backups/truoc-migration-gioihan-*.sql); chia trang Kế toán.
 - 12/12/2026: Bảng sĩ số: lọc theo khoảng ngày chốt (từ–đến) + chọn nhanh 7 ngày / 30 ngày / Tháng này / Tháng trước; Excel xuất theo cùng bộ lọc.
+- 12/12/2026: Thêm HUONGDAN-LUONGDULIEU.html: sơ đồ luồng dữ liệu (danh mục → tuyển sinh → lớp → thu tiền → kế toán), 8 bước làm, bút toán, vai trò.

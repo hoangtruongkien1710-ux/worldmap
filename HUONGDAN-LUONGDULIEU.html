@@ -1,0 +1,299 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Luồng dữ liệu WorldMap EDU</title>
+<meta name="claude:search" content="Trang hướng dẫn sử dụng app quản lý trung tâm ngoại ngữ, vẽ luồng dữ liệu từ data tuyển sinh, khóa học, lớp học, thu tiền đến kế toán. Có sơ đồ làn bơi theo vai trò, các bước làm từng màn hình, vòng đời học viên và bảng bút toán. Giống một sơ đồ quy trình nghiệp vụ kèm sổ tay vận hành.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=Inter:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#06222e);--ice:light-dark(#dff1f7,#0b3242);--ink:light-dark(#06222e,#e6f4f9);--soft:light-dark(#4a6470,#9fbfcc);--line:light-dark(#b9d9e4,#1f4b5c);--pink:#ff2e7e;--card:light-dark(#ffffff,#0a2c3a)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Space Grotesk",Inter,sans-serif;font-weight:700;line-height:1.08;margin:0}
+h1{font-size:clamp(32px,5vw,50px)}h2{font-size:clamp(24px,3.4vw,34px);margin-bottom:8px}h3{font-size:19px}
+p{margin:.4em 0}a{color:inherit}
+.wrap{max-width:1240px;margin:0 auto;padding:0 20px}
+pre,.scroll{overflow-x:auto}code{overflow-wrap:anywhere;font-size:.92em;background:var(--ice);padding:1px 5px;border-radius:4px}
+html{scroll-padding-top:72px}
+header{background:var(--ice);padding:36px 0 28px}
+header p.lead{font-size:18px;max-width:62ch;color:var(--soft);margin-top:12px}
+nav.toc{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--line)}
+nav.toc .scroll{display:flex;gap:6px;padding:10px 20px;max-width:1240px;margin:0 auto;white-space:nowrap}
+nav.toc a{flex:none;text-decoration:none;padding:8px 12px;border-radius:999px;font-size:14px;font-weight:600}
+nav.toc a:hover,nav.toc a:focus-visible{background:var(--ice);outline:none}
+section{padding:40px 0;border-bottom:1px solid var(--line)}
+section.band{background:var(--ice)}
+.sub{color:var(--soft);max-width:70ch}
+figure{margin:20px 0 0}
+figure .scroll{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:8px}
+figure svg{display:block;width:100%;min-width:980px;height:auto;color:var(--ink);font-family:Inter,sans-serif}
+figcaption{font-size:14px;color:var(--soft);margin-top:10px;max-width:80ch}
+.hint{font-size:13px;color:var(--soft)}
+.steps{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,360px),1fr));gap:16px;margin-top:20px}
+.step{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:18px}
+.step .n{display:inline-grid;place-items:center;width:34px;height:34px;border-radius:50%;background:var(--ink);color:var(--bg);font-family:"Space Grotesk";font-weight:700;margin-bottom:8px}
+.step dl{margin:10px 0 0;display:grid;grid-template-columns:7.2em 1fr;gap:6px 10px;font-size:15px}
+.step dt{color:var(--soft);font-size:13px;padding-top:2px}
+.step dd{margin:0}
+.step .auto{margin-top:12px;padding:10px 12px;border-radius:10px;background:var(--ice);font-size:14px}
+.step .auto b{color:var(--pink)}
+.life{display:flex;flex-wrap:wrap;gap:8px;margin-top:18px;align-items:stretch}
+.life div{flex:1 1 150px;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px}
+.life div b{display:block;font-family:"Space Grotesk";font-size:17px}
+.life div span{font-size:13px;color:var(--soft)}
+.life div.hot{border-color:var(--pink);box-shadow:inset 4px 0 0 var(--pink)}
+.branch{margin-top:10px;font-size:14px;color:var(--soft)}
+table{width:100%;border-collapse:collapse;margin-top:18px;background:var(--card);border-radius:12px;overflow:hidden}
+th,td{text-align:left;padding:10px 12px;border-bottom:1px solid var(--line);vertical-align:top;font-size:15px}
+th{font-size:13px;color:var(--soft);font-weight:600;background:var(--ice)}
+td.acc{font-family:"Space Grotesk";font-weight:700;white-space:nowrap}
+.yes{color:var(--pink);font-weight:700}
+.rules{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr));gap:14px;margin-top:18px}
+.rules div{border-top:3px solid var(--ink);padding-top:10px}
+.rules div b{display:block;margin-bottom:4px}
+footer{padding:28px 0 48px;color:var(--soft);font-size:14px}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 12px;padding-inline-start:8.5em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--soft);font-size:12px;font-family:Inter;font-weight:600}.stack td:empty{display:none}.stack tr{border-bottom:1px solid var(--line)}}
+@media(prefers-reduced-motion:reduce){*{scroll-behavior:auto}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+<header>
+  <div class="wrap">
+    <h1>Một hồ sơ đi từ data đến sổ kế toán, không nhập lại lần nào</h1>
+    <p class="lead">Sale nhập data và chốt khóa, quản lý thu tiền và xếp lớp, giáo viên điểm danh. Mỗi bước tự sinh dữ liệu cho bước sau, và mọi khoản tiền tự ghi bút toán kép sang Kế toán.</p>
+  </div>
+</header>
+<nav class="toc" aria-label="Mục lục"><div class="scroll">
+  <a href="#so-do">Sơ đồ tổng</a><a href="#cac-buoc">8 bước làm</a><a href="#vong-doi">Vòng đời học viên</a><a href="#dong-tien">Dòng tiền & bút toán</a><a href="#vai-tro">Ai làm gì</a><a href="#tu-dong">App tự làm gì</a>
+</div></nav>
+
+<section id="so-do">
+  <div class="wrap">
+    <h2>Sơ đồ tổng: 5 làn, đọc từ trái sang phải theo thời gian</h2>
+    <p class="sub">Mỗi làn là một nhóm người dùng. Mũi tên đi xuống là chỗ dữ liệu chuyển sang bộ phận khác; mũi tên hồng là dòng tiền.</p>
+    <figure>
+      <div class="scroll">
+      <svg viewBox="0 0 1320 612" role="img" aria-label="Luồng dữ liệu: danh mục khóa và lớp, tuyển sinh từ nhập data đến bảng sĩ số, xếp lớp và điểm danh, thu tiền tạo phiếu học phí và phiếu thu, tất cả ghi vào sổ kép rồi ra báo cáo kế toán">
+        <defs>
+          <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="currentColor"/></marker>
+          <marker id="p" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#ff2e7e"/></marker>
+        </defs>
+        <g id="lanes"></g>
+        <g id="edges" fill="none" stroke="currentColor" stroke-width="1.6"></g>
+        <g id="boxes"></g>
+        <g id="labels" font-size="12"></g>
+      </svg>
+      </div>
+      <figcaption>Ví dụ: sale chốt khóa HSK 1 cho một học viên → quản lý thu tiền ngay (chưa cần lớp) → Bảng sĩ số thấy khóa đủ người → bấm Xếp lớp vào HSK1-2611 → giáo viên điểm danh theo lịch buổi đã tự sinh. Tiền đã thu nằm sẵn trong Quỹ/Ngân hàng và sổ công nợ 131 của học viên đó.</figcaption>
+      <p class="hint">Trên điện thoại, vuốt ngang để xem hết sơ đồ.</p>
+    </figure>
+  </div>
+</section>
+
+<section id="cac-buoc" class="band">
+  <div class="wrap">
+    <h2>8 bước làm, theo đúng thứ tự trong app</h2>
+    <p class="sub">Mỗi thẻ ghi: ai làm, ở màn hình nào trên menu, làm gì, và app tự làm gì sau khi bấm Lưu.</p>
+    <div class="steps" id="steps"></div>
+  </div>
+</section>
+
+<section id="vong-doi">
+  <div class="wrap">
+    <h2>Vòng đời một học viên: từ một dòng Excel đến một người trong lớp</h2>
+    <p class="sub">Trạng thái trên hồ sơ tuyển sinh do sale đổi; từ lúc chốt khóa trở đi, hồ sơ nằm ở “Học viên đã chốt” và sĩ số được đếm.</p>
+    <div class="life" id="life"></div>
+    <p class="branch">Nhánh rẽ: <b>Chưa liên hệ được</b>, <b>Tạm hoãn</b>, <b>Ngừng theo dõi</b> – hồ sơ vẫn giữ nhật ký gọi, sale đổi lại trạng thái bất cứ lúc nào. Hủy chốt khóa thì hồ sơ chuyển về Tạm hoãn.</p>
+  </div>
+</section>
+
+<section id="dong-tien" class="band">
+  <div class="wrap">
+    <h2>Dòng tiền: mỗi lần bấm Lưu là một bút toán kép</h2>
+    <p class="sub">Không ai phải tự định khoản. Bảng dưới cho kế toán biết mỗi nghiệp vụ trên app ghi vào tài khoản nào.</p>
+    <table class="stack">
+      <thead><tr><th>Nghiệp vụ</th><th>Làm ở</th><th>Nợ</th><th>Có</th><th>Ghi chú</th></tr></thead>
+      <tbody id="money"></tbody>
+    </table>
+  </div>
+</section>
+
+<section id="vai-tro">
+  <div class="wrap">
+    <h2>Ai làm gì: quyền được kiểm ở máy chủ, không chỉ ẩn nút</h2>
+    <div class="scroll">
+    <table id="roles" style="min-width:640px">
+      <thead><tr><th>Việc</th><th>Quản trị</th><th>Quản lý</th><th>Kế toán</th><th>Giáo viên</th><th>Sale</th></tr></thead>
+      <tbody></tbody>
+    </table>
+    </div>
+    <p class="hint">Giáo viên chỉ thấy lớp mình dạy và học viên trong các lớp đó. Sale mặc định xem hồ sơ của mình, chọn “Tất cả” để xem chung.</p>
+  </div>
+</section>
+
+<section id="tu-dong" class="band">
+  <div class="wrap">
+    <h2>App tự làm gì, để không ai phải nhớ</h2>
+    <div class="rules" id="rules"></div>
+  </div>
+</section>
+
+<footer><div class="wrap">WorldMap EDU · Hướng dẫn luồng dữ liệu · cập nhật 12/12/2026. Tên màn hình theo đúng menu trong app; số tài khoản theo hệ thống tài khoản đang khai báo ở Kế toán › Danh mục.</div></footer>
+
+<script>
+{
+const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+
+/* ---------- Sơ đồ tổng ---------- */
+const X = (i) => 160 + i * 195, W = 170, H = 60, T = (r) => 10 + r * 118, BY = (r) => T(r) + 24;
+const lanes = [
+  ["Danh mục", "Quản trị · Quản lý"],
+  ["Tuyển sinh", "Sale"],
+  ["Lớp học", "Quản lý · Giáo viên"],
+  ["Thu tiền", "Quản lý · Kế toán"],
+  ["Kế toán", "Kế toán"],
+];
+const box = {
+  prog: [0, 0, "Chương trình", "Tiếng Trung, IELTS…"],
+  course: [0, 1, "Khóa học", "số buổi · sĩ số · học phí"],
+  cls: [0, 2, "Lớp học", "GV · phòng · lịch tuần"],
+  sess: [0, 3, "Buổi học", "app tự sinh + ngày kết thúc"],
+  data: [1, 0, "Nhập & chia data", "file Excel → từng sale"],
+  call: [1, 1, "Gọi tư vấn", "nhật ký · trạng thái"],
+  close: [1, 2, "Chốt khóa", "chọn khóa · học phí chốt"],
+  board: [1, 3, "Bảng sĩ số", "thiếu · đủ · thừa"],
+  place: [2, 3, "Xếp lớp", "chọn lớp · ngày vào học"],
+  enr: [2, 4, "Học viên trong lớp", "hồ sơ + ghi danh"],
+  att: [2, 5, "Điểm danh", "nghỉ buổi · học bù"],
+  pay: [3, 2, "Thu tiền", "tiền mặt · chuyển khoản"],
+  inv: [3, 3, "Phiếu học phí", "Nợ 131 / Có 5113"],
+  rcp: [3, 4, "Phiếu thu · Báo có", "Nợ 1111·1121 / Có 131"],
+  exp: [4, 2, "Chi phí · Tiền lương", "hóa đơn · bảng lương"],
+  book: [4, 3, "Sổ kép", "mọi chứng từ tự ghi"],
+  cash: [4, 4, "Quỹ · Ngân hàng", "tồn đầu · thu · chi · tồn"],
+  rep: [4, 5, "Tổng hợp · Báo cáo", "công nợ · lãi lỗ · sổ"],
+};
+const hot = new Set(["pay", "inv", "rcp", "cash"]);
+const svgLanes = lanes.map(([n, who], r) =>
+  `<rect x="0" y="${T(r)}" width="1320" height="108" fill="currentColor" opacity="${r % 2 ? 0.035 : 0.075}"/>` +
+  `<text x="16" y="${T(r) + 50}" font-size="16" font-weight="700" fill="currentColor" font-family="Space Grotesk, Inter">${esc(n)}</text>` +
+  `<text x="16" y="${T(r) + 70}" font-size="12" fill="currentColor" opacity=".7">${esc(who)}</text>`).join("");
+const svgBoxes = Object.entries(box).map(([k, [r, c, t, s]]) =>
+  `<rect x="${X(c)}" y="${BY(r)}" width="${W}" height="${H}" rx="10" fill="var(--card)" stroke="${hot.has(k) ? "#ff2e7e" : "currentColor"}" stroke-width="${hot.has(k) ? 2.2 : 1.3}"/>` +
+  `<text x="${X(c) + W / 2}" y="${BY(r) + 26}" text-anchor="middle" font-size="15" font-weight="700" fill="currentColor" font-family="Space Grotesk, Inter">${esc(t)}</text>` +
+  `<text x="${X(c) + W / 2}" y="${BY(r) + 46}" text-anchor="middle" font-size="12" fill="currentColor" opacity=".75">${esc(s)}</text>`).join("");
+const R = (k) => X(box[k][1]) + W, L = (k) => X(box[k][1]), CX = (k) => X(box[k][1]) + W / 2, TOP = (k) => BY(box[k][0]), BOT = (k) => BY(box[k][0]) + H, MY = (k) => BY(box[k][0]) + H / 2;
+const right = (a, b) => [`M${R(a) + 2} ${MY(a)}H${L(b) - 3}`, (R(a) + L(b)) / 2, MY(a) - 7];
+const down = (a, b) => [`M${CX(a)} ${BOT(a) + 2}V${TOP(b) - 3}`, CX(a) + 6, (BOT(a) + TOP(b)) / 2 + 4, "start"];
+const edges = [
+  [right("prog", "course")], [right("course", "cls")], [right("cls", "sess")],
+  [right("data", "call")], [right("call", "close")], [right("close", "board")],
+  [right("place", "enr")], [right("enr", "att")],
+  [[`M${CX("course") + 30} ${BOT("course") + 2}L${CX("close") - 30} ${TOP("close") - 3}`, CX("course") + 60, BOT("course") + 16, "start"], "chốt theo khóa"],
+  [[`M${R("sess") - 20} ${BOT("sess") + 2}L${CX("att")} ${TOP("att") - 3}`, CX("att") - 30, TOP("att") - 70, "middle"], "lịch buổi"],
+  [down("board", "place"), "đủ người → xếp"],
+  [[`M${CX("close") - 40} ${BOT("close") + 2}V${TOP("pay") - 3}`, CX("close") - 34, TOP("pay") - 50, "start"], "thu ngay khi chốt", true],
+  [right("pay", "inv"), "", true], [right("inv", "rcp"), "", true],
+  [down("inv", "book"), "ghi 131", true], [down("rcp", "cash"), "tiền vào", true],
+  [[`M${L("cash") - 2} ${MY("cash")}H${R("book") + 3}`, (L("cash") + R("book")) / 2, MY("cash") - 7, "middle"], ""],
+  [[`M${R("exp") + 2} ${MY("exp")}H${L("book") - 3}`, (R("exp") + L("book")) / 2, MY("exp") - 7, "middle"], ""],
+  [[`M${CX("book")} ${BOT("book") + 2}V596H${CX("rep")}V${BOT("rep") + 3}`, (CX("book") + CX("rep")) / 2, 590, "middle"], "số liệu ra báo cáo"],
+];
+const svgEdges = edges.map(([[d], , pink]) => `<path d="${d}" ${pink ? 'stroke="#ff2e7e" stroke-width="2.2" marker-end="url(#p)"' : 'marker-end="url(#a)"'}/>`).join("");
+const svgLabels = edges.filter((e) => e[1]).map(([[, x, y, anchor], label, pink]) =>
+  `<text x="${x}" y="${y}" text-anchor="${anchor || "middle"}" fill="${pink ? "#ff2e7e" : "currentColor"}" font-weight="600">${esc(label)}</text>`).join("");
+document.getElementById("lanes").innerHTML = svgLanes;
+document.getElementById("edges").innerHTML = svgEdges;
+document.getElementById("boxes").innerHTML = svgBoxes;
+document.getElementById("labels").innerHTML = svgLabels;
+
+/* ---------- 8 bước ---------- */
+const steps = [
+  ["Khai báo khóa học và lớp", "Quản trị · Quản lý", "Tuyển sinh › Khóa học & lớp",
+   "Tạo chương trình → khóa học (số buổi, sĩ số tối thiểu–tối đa, học phí) → lớp (mã lớp, giáo viên, phòng, ngày khai giảng, lịch tuần).",
+   "Sinh toàn bộ buổi học theo lịch tuần, tính <b>ngày kết thúc</b> từ số buổi; chặn lớp trùng phòng hoặc trùng giáo viên."],
+  ["Nhập và chia data", "Quản trị · Quản lý", "Tuyển sinh › Đợt nhập & chia data",
+   "Tải file Excel đăng ký, xem trước, lưu thành một đợt nhập; chia theo khoảng số thứ tự cho từng sale.",
+   "Đánh mã hồ sơ, gắn sale phụ trách; mỗi hồ sơ hiện ngay ở <b>Data đăng ký</b> của sale đó."],
+  ["Gọi tư vấn", "Sale", "Tuyển sinh › Data đăng ký",
+   "Mở hồ sơ, ghi nhật ký mỗi lần liên hệ (kênh, nội dung, kết quả, việc tiếp theo), đổi trạng thái.",
+   "Lưu lịch sử gọi theo người và giờ; tìm được không dấu (gõ “nguyen” ra “Nguyễn”)."],
+  ["Chốt khóa", "Sale", "Data đăng ký › nút Chốt khóa",
+   "Chọn khóa học, học phí chốt, khung giờ mong muốn. Khách tự tìm thì dùng “Thêm học viên chờ”.",
+   "Hồ sơ sang <b>Học viên đã chốt</b> (đang chờ lớp) và được đếm ngay vào Bảng sĩ số của khóa."],
+  ["Thu tiền", "Quản lý · Kế toán", "Tuyển sinh › Học viên đã chốt (hoặc trang học viên)",
+   "Thu một hay nhiều lần, tiền mặt hoặc chuyển khoản; không vượt học phí đã chốt.",
+   "Tạo hồ sơ học viên, <b>phiếu học phí</b> (Nợ 131 / Có 5113) ở lần thu đầu, rồi <b>phiếu thu / báo có</b> mỗi lần thu. Bấm Lưu 2 lần không bị thu trùng."],
+  ["Xem sĩ số và xếp lớp", "Quản lý", "Tuyển sinh › Bảng sĩ số",
+   "Xem từng khóa: thiếu / đủ / thừa so với sĩ số, lọc theo ngày chốt. Bấm Xếp lớp, chọn lớp và ngày vào học, tick học viên.",
+   "Ghi danh vào lớp, chuyển các khoản đã thu sang lớp đó; chặn vượt sĩ số; cảnh báo học viên <b>trùng giờ</b> với lớp đang học."],
+  ["Dạy và điểm danh", "Giáo viên · Quản lý", "Lịch học · Lớp học › tab Điểm danh",
+   "Điểm danh theo buổi hoặc bấm từng ô để sửa; ⋮ của buổi: Sửa điểm danh, Cho nghỉ buổi này; thêm buổi bù.",
+   "Cho nghỉ một buổi thì <b>tự thêm một buổi cuối</b> và dời ngày kết thúc; buổi bù trùng phòng hoặc giáo viên bị chặn; lịch hiện ⚠ chỗ trùng."],
+  ["Kế toán và báo cáo", "Kế toán", "Kế toán › Quỹ · Ngân hàng · Chi phí · Tiền lương · Tổng hợp · Báo cáo",
+   "Nhập hóa đơn mua hàng và trả nhà cung cấp, nhập bảng lương và chi lương, chuyển tiền giữa quỹ, đối chiếu tồn quỹ.",
+   "Mọi chứng từ tự ghi <b>bút toán kép</b>; hủy chứng từ là ghi bút toán đảo, không xóa; tổng thu/chi/tồn tính cả kỳ, bảng chia 50 dòng một trang."],
+];
+document.getElementById("steps").innerHTML = steps.map(([t, who, where, what, auto], i) => `
+  <article class="step"><span class="n">${i + 1}</span><h3>${esc(t)}</h3>
+  <dl><dt>Ai làm</dt><dd>${esc(who)}</dd><dt>Ở đâu</dt><dd>${esc(where)}</dd><dt>Làm gì</dt><dd>${esc(what)}</dd></dl>
+  <div class="auto">App tự làm: ${auto}</div></article>`).join("");
+
+/* ---------- Vòng đời ---------- */
+const life = [
+  ["Mới tiếp nhận", "dòng trong file Excel"], ["Đã tư vấn", "sale đã gọi được"], ["Hẹn học thử", "có lịch học thử"],
+  ["Đã học thử", "chờ quyết định"], ["Đã đăng ký → chốt khóa", "vào danh sách chờ lớp", 1],
+  ["Đã thu tiền", "một phần hoặc đủ", 1], ["Đã xếp lớp", "ghi danh vào lớp", 1], ["Đang học", "điểm danh từng buổi"],
+];
+document.getElementById("life").innerHTML = life.map(([b, s, h]) => `<div${h ? ' class="hot"' : ""}><b>${esc(b)}</b><span>${esc(s)}</span></div>`).join("");
+
+/* ---------- Bút toán ---------- */
+const money = [
+  ["Ghi nhận học phí (lần thu đầu của một lượt chốt / một lớp)", "Tự động khi thu tiền", "131", "5113", "Một lần cho mỗi khóa đã chốt; theo buổi thì tính số buổi đã học"],
+  ["Thu học phí tiền mặt", "Học viên đã chốt · trang học viên", "1111", "131", "Phiếu thu, hiện ở Quỹ tiền mặt"],
+  ["Thu học phí chuyển khoản", "Học viên đã chốt · trang học viên", "1121", "131", "Báo có, hiện ở Ngân hàng"],
+  ["Hóa đơn mua hàng", "Kế toán › Chi phí & mua hàng", "TK chi phí của khoản mục", "331", "Theo nhà cung cấp; hạn trả sau ngày hóa đơn"],
+  ["Trả nhà cung cấp", "Chi phí & mua hàng", "331", "1111 / 1121", "Phiếu chi hoặc báo nợ"],
+  ["Chốt bảng lương", "Kế toán › Tiền lương", "6422 · 632", "334 · 3383 · 3335", "Nhập từ file Excel bảng lương"],
+  ["Chi lương", "Tiền lương", "334", "1111 / 1121", "Phiếu chi theo kỳ lương"],
+  ["Chuyển tiền giữa quỹ và ngân hàng", "Quỹ · Ngân hàng", "TK nhận", "TK chuyển", "Một chứng từ, hai bên tự cân"],
+  ["Hủy một chứng từ", "Menu ⋮ của chứng từ", "đảo ngược", "đảo ngược", "Giữ dấu vết, không xóa"],
+];
+document.getElementById("money").innerHTML = money.map((r) => `<tr><td>${esc(r[0])}</td><td>${esc(r[1])}</td><td class="acc">${esc(r[2])}</td><td class="acc">${esc(r[3])}</td><td>${esc(r[4])}</td></tr>`).join("");
+
+/* ---------- Vai trò ---------- */
+const Y = '<span class="yes">✓</span>', O = "–", own = "lớp mình";
+const roles = [
+  ["Khai báo khóa, lớp, lịch", Y, Y, O, O, O],
+  ["Nhập và chia data", Y, Y, O, O, O],
+  ["Gọi tư vấn, chốt khóa", Y, Y, O, O, Y],
+  ["Xem Bảng sĩ số", Y, Y, O, O, Y],
+  ["Xếp lớp", Y, Y, O, O, O],
+  ["Thu học phí", Y, Y, Y, O, O],
+  ["Điểm danh", Y, Y, O, own, O],
+  ["Xem học viên", Y, Y, Y, own, O],
+  ["Vào Kế toán, ghi chứng từ", Y, O, Y, O, O],
+  ["Người dùng, Cài đặt", Y, O, O, O, O],
+];
+document.querySelector("#roles tbody").innerHTML = roles.map((r) => `<tr>${r.map((c, i) => `<td>${i ? c : esc(c)}</td>`).join("")}</tr>`).join("");
+
+/* ---------- Quy tắc tự động ---------- */
+const rules = [
+  ["Ngày kết thúc lớp", "Tính từ ngày khai giảng, lịch tuần và số buổi. Cho nghỉ một buổi thì thêm một buổi cuối; khôi phục thì bỏ buổi đó."],
+  ["Trùng lịch", "Lớp mới và buổi bù trùng phòng hoặc giáo viên thì bị chặn; buổi tự thêm mà trùng thì vẫn lưu và hiện ⚠."],
+  ["Sĩ số", "Sĩ số khóa = đang chờ + đã xếp lớp. Dòng lớp “mã · x/y HV” là số đang học thật."],
+  ["Không mất dữ liệu", "Không xóa được lớp, tài khoản hay chứng từ đang có dữ liệu gắn vào: app gợi ý khóa hoặc hủy thay vì xóa."],
+  ["Không thu trùng", "Mỗi lần thu có một mã chống bấm hai lần; số thu không vượt học phí đã chốt."],
+  ["Nhật ký thao tác", "Mọi thao tác ghi ai làm, lúc nào, trước và sau khi sửa."],
+  ["Ô nhập có giới hạn", "Mỗi ô có độ dài tối đa (ghi chú 200, nội dung buổi học 500, SĐT 8–15 số); gõ quá dài thì báo đúng ô."],
+  ["Xuất Excel", "Theo đúng bộ lọc đang xem; số điện thoại giữ số 0 đầu."],
+];
+document.getElementById("rules").innerHTML = rules.map(([b, t]) => `<div><b>${esc(b)}</b>${esc(t)}</div>`).join("");
+}
+</script>
+</body>
+</html>
