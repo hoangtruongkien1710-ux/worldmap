@@ -1,6 +1,6 @@
 import Link from "next/link";
 import clsx from "clsx";
-import { CalendarPlus, ChevronLeft, ChevronRight, RotateCcw, Ban, Trash2 } from "lucide-react";
+import { CalendarPlus, ChevronLeft, ChevronRight, RotateCcw, Ban, Pencil, Trash2 } from "lucide-react";
 import { db } from "@/lib/db";
 import { fmtDate, monthOf, monthRange, shiftMonth, todayVN, toDate, toDay, WEEKDAY_SHORT, weekday } from "@/lib/dates";
 import { ActionForm, ConfirmButton, Field, Grid, ModalButton, RowMenu } from "@/components/ui/modal";
@@ -117,6 +117,11 @@ export async function AttendanceTab({ cls, month: m, canTake, manage }: {
                       {manage && (
                         <div className="mt-0.5">
                           <RowMenu>
+                            {off && (
+                              <ModalButton variant="menu" label="Sửa lý do nghỉ" icon={<Pencil size={15} />} title="Sửa lý do nghỉ" subtitle={`${cls.name} · ${fmtDate(d)}`} size="sm">
+                                <CancelSessionForm sessionId={s.id} hasAttendance={false} reason={s.cancelReason ?? ""} />
+                              </ModalButton>
+                            )}
                             {off ? (
                               <ConfirmButton variant="menu" label="Khôi phục buổi" icon={<RotateCcw size={15} />} title="Khôi phục buổi học?" confirmLabel="Khôi phục" message={`Lý do nghỉ trước đó: ${s.cancelReason ?? "—"}`} action={restoreSession.bind(null, s.id)} />
                             ) : (

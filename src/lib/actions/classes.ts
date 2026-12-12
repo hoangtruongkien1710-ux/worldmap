@@ -67,19 +67,26 @@ function nthDate(rules: Rule[], from: string, n: number) {
   return planned[n - 1]?.date ?? null;
 }
 
-/** Phòng đã có lớp khác (đang mở, thời gian học chồng nhau) học cùng thứ, giờ giao nhau → báo lỗi nêu rõ lớp và giờ. */
-async function checkRoomFree(roomId: number | null, rules: Rule[], from: string, to: string | null, exceptClassId?: string) {
-  if (!roomId) return;
+/**
+ * Chặn trùng lịch với lớp khác đang mở, học cùng giai đoạn, cùng thứ, giờ giao nhau:
+ * - cùng phòng → lỗi ở ô Phòng; - cùng giáo viên (mỗi giáo viên một lúc chỉ dạy 1 lớp) → lỗi ở ô Giáo viên.
+ */
+async function checkConflicts(c: { roomId: number | null; teacherId: string | null }, rules: Rule[], from: string, to: string | null, exceptClassId?: string) {
+  const or = [...(c.roomId ? [{ roomId: c.roomId }] : []), ...(c.teacherId ? [{ teacherId: c.teacherId }] : [])];
+  if (or.length === 0) return;
   const others = await db.class.findMany({
-    where: { roomId, status: "OPEN", ...(exceptClassId ? { id: { not: exceptClassId } } : {}) },
-    select: { code: true, name: true, startDate: true, endDate: true, room: { select: { name: true } }, schedules: { where: { validTo: null }, select: { weekday: true, startTime: true, endTime: true } } },
+    where: { status: "OPEN", OR: or, ...(exceptClassId ? { id: { not: exceptClassId } } : {}) },
+    select: { code: true, roomId: true, teacherId: true, startDate: true, endDate: true, room: { select: { name: true } }, teacher: { select: { fullName: true } }, schedules: { where: { validTo: null }, select: { weekday: true, startTime: true, endTime: true } } },
   });
   for (const o of others) {
     const oFrom = toDay(o.startDate), oTo = o.endDate ? toDay(o.endDate) : null;
     if ((to && oFrom > to) || (oTo && oTo < from)) continue; // hai lớp không học cùng giai đoạn
     for (const r of rules) {
       const s = o.schedules.find((x) => x.weekday === r.weekday && r.startTime < x.endTime && x.startTime < r.endTime);
-      if (s) throw new UserError(`Phòng ${o.room?.name} đã có lớp ${o.code} học ${WEEKDAY_LONG[r.weekday]} ${s.startTime}–${s.endTime}, trùng giờ ${r.startTime}–${r.endTime}. Chọn phòng hoặc giờ khác.`, "roomId");
+      if (!s) continue;
+      const when = `${WEEKDAY_LONG[r.weekday]} ${s.startTime}–${s.endTime}, trùng giờ ${r.startTime}–${r.endTime}`;
+      if (c.teacherId && o.teacherId === c.teacherId) throw new UserError(`Giáo viên ${o.teacher?.fullName} đang dạy lớp ${o.code} vào ${when}. Mỗi giáo viên một lúc chỉ dạy 1 lớp: chọn giáo viên hoặc giờ khác.`, "teacherId");
+      if (c.roomId && o.roomId === c.roomId) throw new UserError(`Phòng ${o.room?.name} đã có lớp ${o.code} học ${when}. Chọn phòng hoặc giờ khác.`, "roomId");
     }
   }
 }
@@ -92,11 +99,13 @@ export async function createClass(_: ActionResult, f: FormData) {
     const auto = await nextClassCode(db, courseCode, data0.startDate);
     if (typedCode && !/^[A-Z0-9-]{2,30}$/.test(typedCode)) throw new UserError("Mã lớp chỉ gồm chữ không dấu, số và dấu gạch (2–30 ký tự).", "code");
     const code = typedCode || auto.code;
-    const data = { ...data0, name: typed ?? `${courseName} – K${auto.yymm}${auto.seq > 1 ? `-${String(auto.seq).padStart(2, "0")}` : ""}` };
+    if (typedCode && (await db.class.count({ where: { code: typedCode } }))) throw new UserError(`Mã lớp ${typedCode} đã có. Chọn mã khác hoặc để trống để tự tạo.`, "code");
+    // Tên mặc định chứa đúng mã lớp, để tên và mã luôn khớp nhau.
+    const data = { ...data0, name: typed ?? `${courseName} – ${code}` };
     const rules = readRules(f);
     const branch = await db.branch.findFirstOrThrow();
     const endDate = data.totalSessions ? nthDate(rules, data.startDate, data.totalSessions) : null;
-    await checkRoomFree(data.roomId, rules, data.startDate, endDate);
+    await checkConflicts(data, rules, data.startDate, endDate);
     const today = todayVN();
     const cls = await db.class.create({
       data: {
@@ -107,7 +116,7 @@ export async function createClass(_: ActionResult, f: FormData) {
     });
     const n = await syncClassSessions(db, cls.id, { from: data.startDate, to: endDate ?? addDays(today, 90) });
     await audit(user.id, "create", "Class", cls.id, { code });
-    return `Đã tạo lớp ${cls.name} và sinh ${n} buổi học.`;
+    return `Đã tạo lớp mã ${cls.code} (${cls.name}), sinh ${n} buổi học${endDate ? `, kết thúc ${endDate.split("-").reverse().join("/")}` : ""}.`;
   }, ["/lop-hoc", "/lich-hoc", "/"]);
 }
 
@@ -123,7 +132,7 @@ export async function updateClass(classId: string, _: ActionResult, f: FormData)
     const sameRules = cls.schedules.length === rules.length && rules.every((r) => cls.schedules.some((s) => s.weekday === r.weekday && s.startTime === r.startTime && s.endTime === r.endTime));
     const startChanged = toDay(cls.startDate) !== data.startDate;
     if (startChanged && hasAttendance) throw new UserError("Lớp đã có điểm danh nên không đổi được ngày khai giảng.");
-    await checkRoomFree(data.roomId, rules, data.startDate, data.totalSessions ? nthDate(rules, data.startDate, data.totalSessions) : null, classId);
+    await checkConflicts(data, rules, data.startDate, data.totalSessions ? nthDate(rules, data.startDate, data.totalSessions) : null, classId);
 
     await db.$transaction(async (tx) => {
       // Từ ngày áp dụng lịch mới, xóa các buổi tự sinh chưa điểm danh để sinh lại.

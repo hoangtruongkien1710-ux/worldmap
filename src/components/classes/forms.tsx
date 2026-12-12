@@ -1,5 +1,6 @@
 import { Field, Grid } from "@/components/ui/modal";
 import { NameInput } from "@/components/ui/name-input";
+import { Time24 } from "@/components/ui/time-24";
 import { money } from "@/lib/money";
 import { todayVN, toDay, WEEKDAY_LONG } from "@/lib/dates";
 import { MoneyInput } from "@/components/ui/money-input";
@@ -22,10 +23,10 @@ export function ClassFields({ o, c }: { o: ClassOptions; c?: ClassValue }) {
   return (
     <>
       <Grid>
-        <Field label="Mã lớp" hint={c ? "Không đổi được mã lớp" : "Để trống: tự tạo dạng HSK1-2612-01"}>
-          <input name="code" defaultValue={c?.code} disabled={!!c} maxLength={30} placeholder="Tự tạo" className="input uppercase" />
+        <Field label="Mã lớp" hint={c ? "Không đổi được mã lớp" : "Để trống: tự tạo theo khóa + tháng khai giảng, VD HSK1-2612-01. Gõ tay: chữ không dấu, số, gạch"}>
+          <input name="code" defaultValue={c?.code} disabled={!!c} maxLength={30} pattern="[A-Za-z0-9\-]{2,30}" title="2–30 ký tự: chữ không dấu, số, dấu gạch; không dấu cách" placeholder="Tự tạo" className="input uppercase" />
         </Field>
-        <Field label="Tên lớp" hint={c ? undefined : "Để trống: tự đặt theo khóa"}><input name="name" defaultValue={c?.name} required={!!c} maxLength={100} className="input" placeholder="Tự đặt" /></Field>
+        <Field label="Tên lớp" hint={c ? undefined : "Để trống: tên khóa + mã lớp"}><input name="name" defaultValue={c?.name} required={!!c} maxLength={100} className="input" placeholder="Tự đặt" /></Field>
       </Grid>
       <Field label="Khóa học" hint="Lớp theo buổi (IELTS 1-1) tính tiền theo số buổi đã học">
         <select name="courseId" defaultValue={c?.courseId ?? ""} required className="input">
@@ -64,9 +65,9 @@ export function ClassFields({ o, c }: { o: ClassOptions; c?: ClassValue }) {
             return (
               <div key={wd} className="flex flex-wrap items-center gap-2 px-3 py-2 text-sm">
                 <label className="flex w-28 items-center gap-2 font-medium"><input type="checkbox" name={`wd${wd}`} defaultChecked={!!r} className="h-4 w-4 accent-brand-500" />{WEEKDAY_LONG[wd]}</label>
-                <input type="time" name={`s${wd}`} defaultValue={r?.startTime ?? "18:00"} className="input w-28 py-1.5" />
+                <Time24 name={`s${wd}`} label={`${WEEKDAY_LONG[wd]} bắt đầu`} defaultValue={r?.startTime ?? "18:00"} />
                 <span className="text-slate-400">–</span>
-                <input type="time" name={`e${wd}`} defaultValue={r?.endTime ?? "19:30"} className="input w-28 py-1.5" />
+                <Time24 name={`e${wd}`} label={`${WEEKDAY_LONG[wd]} kết thúc`} defaultValue={r?.endTime ?? "19:30"} />
               </div>
             );
           })}

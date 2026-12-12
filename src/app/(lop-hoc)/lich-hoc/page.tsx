@@ -1,6 +1,7 @@
+import { calendarClassWhere, CALENDAR_MIN_SESSIONS } from "@/lib/classes/calendar";
 import Link from "next/link";
 import clsx from "clsx";
-import { CalendarPlus, ChevronLeft, ChevronRight, ClipboardCheck, MapPin, RotateCcw, Trash2, User, XCircle } from "lucide-react";
+import { CalendarPlus, ChevronLeft, ChevronRight, ClipboardCheck, MapPin, Pencil, RotateCcw, Trash2, User, XCircle } from "lucide-react";
 import { ConfirmButton, ModalButton, RowMenu } from "@/components/ui/modal";
 import { AddSessionForm, CancelSessionForm } from "@/components/classes/session-forms";
 import { deleteSession, restoreSession } from "@/lib/actions/sessions";
@@ -26,7 +27,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ t
   const openClasses = manage ? await db.class.findMany({ where: { status: "OPEN" }, orderBy: { code: "asc" }, select: { id: true, code: true, name: true } }) : [];
 
   const sessions = await db.session.findMany({
-    where: { date: { gte: toDate(days[0]), lte: toDate(days[6]) }, ...(teacherId ? { class: { teacherId } } : {}) },
+    where: { date: { gte: toDate(days[0]), lte: toDate(days[6]) }, class: { ...calendarClassWhere, ...(teacherId ? { teacherId } : {}) } },
     include: { class: { include: { teacher: true, room: true, _count: { select: { enrollments: { where: { status: "ACTIVE" } } } } } }, _count: { select: { attendance: true } } },
     orderBy: [{ date: "asc" }, { startTime: "asc" }],
   });
@@ -44,7 +45,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ t
     <>
       <PageHeader
         title="Lịch học"
-        subtitle={`Tuần ${fmtDate(days[0])} – ${fmtDate(days[6])} · ${sessions.filter((s) => s.status === "SCHEDULED").length} buổi`}
+        subtitle={`Tuần ${fmtDate(days[0])} – ${fmtDate(days[6])} · ${sessions.filter((s) => s.status === "SCHEDULED").length} buổi · không hiện lớp dưới ${CALENDAR_MIN_SESSIONS} buổi`}
         actions={<>
           {manage && (
             <ModalButton variant="primary" label="Thêm buổi học" icon={<CalendarPlus size={16} />} title="Thêm buổi học bù / buổi thêm" size="sm">
@@ -89,7 +90,12 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ t
                           {manage && (
                             <RowMenu>
                               {!cancelled && d <= today && (
-                                <Link href={`/lop-hoc/${s.class.code}?tab=diem-danh&thang=${d.slice(0, 7)}`} className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-sm font-normal text-slate-700 hover:bg-slate-50"><ClipboardCheck size={15} />Điểm danh</Link>
+                                <Link href={`/lop-hoc/${s.class.code}?tab=diem-danh&thang=${d.slice(0, 7)}`} className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-sm font-normal text-slate-700 hover:bg-slate-50"><ClipboardCheck size={15} />{marked ? "Sửa điểm danh" : "Điểm danh"}</Link>
+                              )}
+                              {cancelled && (
+                                <ModalButton variant="menu" label="Sửa lý do nghỉ" icon={<Pencil size={15} />} title="Sửa lý do nghỉ" subtitle={`${s.class.name} · ${fmtDate(d)} ${s.startTime}`} size="sm">
+                                  <CancelSessionForm sessionId={s.id} hasAttendance={false} reason={s.cancelReason ?? ""} />
+                                </ModalButton>
                               )}
                               {cancelled ? (
                                 <ConfirmButton variant="menu" label="Khôi phục buổi" icon={<RotateCcw size={15} />} title="Khôi phục buổi học?" confirmLabel="Khôi phục" message={`${s.class.name} · ${fmtDate(d)} ${s.startTime}`} action={restoreSession.bind(null, s.id)} />
@@ -110,7 +116,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ t
                       <div className="mt-0.5 flex items-center gap-1 text-slate-500"><MapPin size={11} />{s.class.room?.name ?? "—"} · {s.class._count.enrollments} HV</div>
                       <div className="flex items-center gap-1 text-slate-500"><User size={11} />{s.class.teacher?.fullName ?? "—"}</div>
                       {cancelled ? <div className="mt-1 text-slate-600"><b>Nghỉ</b>{s.cancelReason ? ` · ${s.cancelReason}` : ""}</div>
-                        : d < today ? <span className={clsx("mt-1 inline-block font-semibold", marked ? "text-green-700" : "text-amber-600")}>{marked ? "Đã điểm danh" : "Chưa điểm danh"}</span> : null}
+                        : d <= today && (d < today || marked) ? <Link href={`/lop-hoc/${s.class.code}?tab=diem-danh&thang=${d.slice(0, 7)}`} title="Bấm để điểm danh hoặc sửa lại" className={clsx("mt-1 inline-block font-semibold hover:underline", marked ? "text-green-700" : "text-amber-600")}>{marked ? "Đã điểm danh · sửa" : "Chưa điểm danh"}</Link> : null}
                     </div>
                   );
                 })}

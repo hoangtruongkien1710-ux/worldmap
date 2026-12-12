@@ -120,6 +120,8 @@ export async function saveCatalog(kind: Kind, id: string | number | null, _: Act
   return run(async () => {
     const me = await requirePermission("settings.manage");
     const name = req(f, "name", `tên ${LABEL[kind]}`);
+    const max = kind === "room" ? 30 : 40;
+    if (name.length > max) throw new UserError(`Tên ${LABEL[kind]} tối đa ${max} ký tự (đang có ${name.length}).`, "name");
     if (kind === "room") {
       const branch = await db.branch.findFirst();
       if (id) await db.room.update({ where: { id: Number(id) }, data: { name } });
@@ -132,7 +134,9 @@ export async function saveCatalog(kind: Kind, id: string | number | null, _: Act
       if (id) await db.program.update({ where: { id: String(id) }, data: { name, color } });
       else {
         const last = await db.program.findFirst({ orderBy: { order: "desc" } });
-        await db.program.create({ data: { name, color, code: req(f, "code", "mã chương trình").toUpperCase(), order: (last?.order ?? 0) + 1 } });
+        const code = req(f, "code", "mã chương trình").toUpperCase();
+        if (!/^[A-Z0-9]{2,10}$/.test(code)) throw new UserError("Mã chương trình gồm 2–10 chữ không dấu hoặc số, không dấu cách.", "code");
+        await db.program.create({ data: { name, color, code, order: (last?.order ?? 0) + 1 } });
       }
     }
     await audit(me.id, id ? "update" : "create", kind, id ? String(id) : undefined, { name });

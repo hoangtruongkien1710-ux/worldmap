@@ -11,7 +11,7 @@ import { can } from "@/lib/auth/permissions";
 import { fmtDate } from "@/lib/dates";
 import { EntryPay } from "@/components/tuyen-sinh/entry-pay";
 import { loadEntryPays, loadPayAccounts } from "@/lib/leads/pay";
-import { PlaceButton, loadPlaceClasses } from "@/components/tuyen-sinh/place-button";
+import { PlaceButton, loadPlaceClasses, loadWaiting } from "@/components/tuyen-sinh/place-button";
 import { CHANNELS, LEAD_STATUS, STATUS_CLS, STATUS_LABEL } from "@/lib/leads/constants";
 import { cancelWaitlist, closeCourse, logContact, reassignLead, updateLead } from "@/lib/actions/leads";
 
@@ -46,7 +46,8 @@ export default async function Page({ params }: { params: Promise<{ code: string 
   const pays = await loadEntryPays(l.waitlist.map((w) => ({ id: w.id, fee: w.fee, course: w.course, lead: l })));
   const accounts = canCollect ? await loadPayAccounts() : [];
   const hasActive = l.waitlist.some((w) => w.status !== "CANCELLED");
-  const placeClasses = manage ? await loadPlaceClasses(l.waitlist.filter((w) => w.status === "WAITING").map((w) => w.courseId)) : [];
+  const waitCourses = l.waitlist.filter((w) => w.status === "WAITING").map((w) => w.courseId);
+  const [placeClasses, waitingAll] = manage ? await Promise.all([loadPlaceClasses(waitCourses), loadWaiting(waitCourses)]) : [[], []];
 
   return (
     <>
@@ -171,7 +172,7 @@ export default async function Page({ params }: { params: Promise<{ code: string 
                     </div>); })()}
                   {w.status === "PLACED" && <div className="mt-2 text-emerald-700">Lớp <Link className="font-bold underline" href={`/lop-hoc/${w.class?.code}`}>{w.class?.code}</Link> · vào ngày {day(w.placedAt)}</div>}
                   {w.status === "CANCELLED" && <div className="mt-1 text-xs">Lý do hủy: {w.cancelReason}</div>}
-                  {manage && w.status === "WAITING" && <div className="mt-2 flex flex-wrap items-center gap-3"><PlaceButton entryId={w.id} courseId={w.courseId} studentName={l.studentName} courseName={w.course.name} classes={placeClasses} /><ModalButton label="Hủy chờ" icon={<X size={14} />} title="Hủy chờ lớp" size="sm" variant="link"><ActionForm action={cancelWaitlist.bind(null, w.id)} danger submitLabel="Hủy chờ"><Field label="Lý do"><input name="reason" required className="input" /></Field></ActionForm></ModalButton></div>}
+                  {manage && w.status === "WAITING" && <div className="mt-2 flex flex-wrap items-center gap-3"><PlaceButton entryId={w.id} courseId={w.courseId} studentName={l.studentName} courseName={w.course.name} classes={placeClasses} entries={waitingAll} /><ModalButton label="Hủy chờ" icon={<X size={14} />} title="Hủy chờ lớp" size="sm" variant="link"><ActionForm action={cancelWaitlist.bind(null, w.id)} danger submitLabel="Hủy chờ"><Field label="Lý do"><input name="reason" required className="input" /></Field></ActionForm></ModalButton></div>}
                 </div>
               ))}
               {l.student && <div className="border-t border-slate-100 pt-3">Hồ sơ học viên: <Link className="font-semibold text-brand-700 hover:underline" href={`/hoc-sinh/${l.student.code}`}>{l.student.code} · {l.student.fullName}</Link></div>}

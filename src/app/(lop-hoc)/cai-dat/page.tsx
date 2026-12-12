@@ -191,14 +191,15 @@ function Info({ label, value }: { label: string; value: string }) {
 type Kind = "room" | "subject" | "program";
 type Item = { id: string | number; name: string; color?: string; order?: number; note?: string };
 const KIND_LABEL: Record<Kind, string> = { room: "phòng học", subject: "môn học", program: "chương trình" };
+const NAME_MAX: Record<Kind, number> = { room: 30, subject: 40, program: 40 };
 
 function CatalogFields({ kind, item }: { kind: Kind; item?: Item }) {
   return (
     <>
-      <Field label={`Tên ${KIND_LABEL[kind]}`}><input name="name" defaultValue={item?.name} required className="input" /></Field>
+      <Field label={`Tên ${KIND_LABEL[kind]}`} hint={`Tối đa ${NAME_MAX[kind]} ký tự`}><input name="name" defaultValue={item?.name} required maxLength={NAME_MAX[kind]} className="input" /></Field>
       {kind === "program" && (
         <Grid>
-          {!item && <Field label="Mã" hint="VD: HSK, IELTS"><input name="code" required className="input uppercase" /></Field>}
+          {!item && <Field label="Mã" hint="VD: HSK, IELTS · tối đa 10 ký tự"><input name="code" required maxLength={10} pattern="[A-Za-z0-9]{2,10}" title="2–10 chữ không dấu hoặc số" className="input uppercase" /></Field>}
           <Field label="Màu"><input name="color" type="color" defaultValue={item?.color ?? "#2463eb"} className="h-10 w-20 rounded-lg border border-slate-200" /></Field>
         </Grid>
       )}

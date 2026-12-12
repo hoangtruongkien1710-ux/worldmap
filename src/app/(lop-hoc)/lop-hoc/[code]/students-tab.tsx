@@ -10,6 +10,7 @@ import { StudentFields } from "@/components/classes/forms";
 import { leaveEnrollment, removeEnrollment, updateEnrollment, updateStudent } from "@/lib/actions/students";
 import type { classTuition } from "@/lib/tuition/summary";
 import { Pager, pageOf, PAGE_SIZE } from "@/components/ui/pager";
+import { PlaceCourseButton, loadPlaceClasses, loadWaiting } from "@/components/tuyen-sinh/place-button";
 
 type Cls = { id: string; code: string; name: string };
 type SP = { q?: string; loc?: string; p?: string };
@@ -34,6 +35,9 @@ export async function StudentsTab({ cls, sp, manage, canStudent, showMoney, tuit
     db.enrollment.findMany({ where: { classId: cls.id }, include: { student: { include: { leads: { select: { assignedTo: { select: { fullName: true, shortName: true } } }, take: 1 } } } }, orderBy: [{ status: "asc" }, { joinDate: "asc" }, { student: { fullName: "asc" } }] }),
     db.attendance.groupBy({ by: ["studentId", "status"], where: { session: { classId: cls.id } }, _count: true }),
   ]);
+  // Popup xếp lớp (giống Bảng sĩ số), chọn sẵn lớp này.
+  const course = manage ? await db.class.findUnique({ where: { id: cls.id }, select: { course: { select: { id: true, name: true } } } }).then((x) => x?.course) : null;
+  const [placeClasses, waitingAll] = course ? await Promise.all([loadPlaceClasses([course.id]), loadWaiting([course.id])]) : [[], []];
   const filter = sp.loc === "nghi" ? "LEFT" : sp.loc === "tat-ca" ? "ALL" : "ACTIVE";
   const q = sp.q?.trim().toLowerCase();
   const rows = enrollments.filter((e) => (filter === "ALL" || e.status === filter) && (!q || e.student.fullName.toLowerCase().includes(q) || e.student.code.toLowerCase().includes(q) || e.student.parentPhone?.includes(q) || e.student.phone?.includes(q)));
@@ -67,7 +71,9 @@ export async function StudentsTab({ cls, sp, manage, canStudent, showMoney, tuit
             </Link>
           ))}
         </div>
-        {manage && <Link href="/tuyen-sinh/si-so" className="btn btn-primary"><UserPlus size={16} />Xếp học viên từ Tuyển sinh</Link>}
+        {manage && (course
+          ? <PlaceCourseButton big label="Xếp học viên từ Tuyển sinh" courseId={course.id} courseName={course.name} classes={placeClasses} entries={waitingAll} classId={cls.id} />
+          : <Link href="/tuyen-sinh/si-so" className="btn btn-primary"><UserPlus size={16} />Xếp học viên từ Tuyển sinh</Link>)}
       </div>
 
       <div className="overflow-x-auto">

@@ -11,7 +11,7 @@ import { paidByEntry } from "@/lib/leads/board";
 import { can } from "@/lib/auth/permissions";
 import { EntryPay } from "@/components/tuyen-sinh/entry-pay";
 import { loadEntryPays, loadPayAccounts } from "@/lib/leads/pay";
-import { PlaceButton, loadPlaceClasses } from "@/components/tuyen-sinh/place-button";
+import { PlaceButton, loadPlaceClasses, loadWaiting } from "@/components/tuyen-sinh/place-button";
 import { Pager, pageOf, PAGE_SIZE } from "@/components/ui/pager";
 
 export const metadata = { title: "Học viên đã chốt" };
@@ -47,7 +47,8 @@ export default async function Page({ searchParams }: { searchParams: Promise<Sea
   const shown = entries.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
   const canCollect = can(user.role, "tuition.collect");
   const canPlace = can(user.role, "lead.manage");
-  const [pays, accounts, placeClasses] = await Promise.all([loadEntryPays(shown), canCollect ? loadPayAccounts() : Promise.resolve([]), canPlace ? loadPlaceClasses(shown.filter((e) => e.status === "WAITING").map((e) => e.courseId)) : Promise.resolve([])]);
+  const waitCourses = shown.filter((e) => e.status === "WAITING").map((e) => e.courseId);
+  const [pays, accounts, placeClasses, waitingAll] = await Promise.all([loadEntryPays(shown), canCollect ? loadPayAccounts() : Promise.resolve([]), canPlace ? loadPlaceClasses(waitCourses) : Promise.resolve([]), canPlace ? loadWaiting(waitCourses) : Promise.resolve([])]);
   const dt = entries.reduce((s, e) => s + e.fee, 0), paid = entries.reduce((s, e) => s + money.get(e.id)!.paid, 0);
   const sn = (s: { fullName: string; shortName: string | null }) => s.shortName ?? s.fullName;
   const stat = (label: string, v: string, cls?: string) => <div className="card px-4 py-3"><div className="text-xs font-semibold text-slate-500">{label}</div><div className={clsx("text-xl font-extrabold", cls)}>{v}</div></div>;
@@ -88,7 +89,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Sea
                   <td>{e.status === "WAITING"
                     ? debt <= 0 ? <span className="badge bg-sky-50 text-sky-700">Đã đóng đủ · chờ xếp lớp</span> : m.paid ? <span className="badge bg-amber-50 text-amber-700">Đóng một phần · chờ xếp lớp</span> : <span className="badge bg-amber-50 text-amber-700">Chưa đóng tiền</span>
                     : <span className="badge bg-emerald-50 text-emerald-700">Lớp {e.class?.code}{debt <= 0 ? " · đã đóng đủ" : m.paid ? " · đóng một phần" : " · chưa đóng"}</span>}</td>
-                  <td><div className="flex items-center gap-2"><EntryPay e={pays.get(e.id)!} accounts={accounts} canCollect={canCollect} />{canPlace && e.status === "WAITING" && <PlaceButton small entryId={e.id} courseId={e.courseId} studentName={e.lead.studentName} courseName={e.course.name} classes={placeClasses} />}</div></td>
+                  <td><div className="flex items-center gap-2"><EntryPay e={pays.get(e.id)!} accounts={accounts} canCollect={canCollect} />{canPlace && e.status === "WAITING" && <PlaceButton small entryId={e.id} courseId={e.courseId} studentName={e.lead.studentName} courseName={e.course.name} classes={placeClasses} entries={waitingAll} />}</div></td>
                 </tr>
               );
             })}

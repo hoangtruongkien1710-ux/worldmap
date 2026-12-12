@@ -1,12 +1,16 @@
 import { db } from "@/lib/db";
-import { toDate } from "@/lib/dates";
+import { toDate, toDay, WEEKDAY_SHORT } from "@/lib/dates";
 
 export type BoardSale = { id: string; name: string };
 export type Money = { sl: number; dt: number; paid: number };
 export type BoardRow = {
   courseId: string; code: string; name: string; program: string; color: string; min: number; max: number; openClasses: number;
   waiting: number; placed: number; current: number; bySale: Record<string, Money>; status: "need" | "open" | "full" | "over";
+  classes: BoardClass[];
 };
+
+/** Lớp đang mở của khóa: sĩ số và thời gian lớp tồn tại (khai giảng → buổi cuối theo số buổi và lịch tuần). */
+export type BoardClass = { id: string; code: string; enrolled: number; max: number | null; start: string; end: string | null; totalSessions: number | null; schedule: string };
 
 export const BOARD_STATUS: Record<BoardRow["status"], { label: string; cls: string }> = {
   need: { label: "Cần bổ sung", cls: "bg-amber-50 text-amber-700" }, open: { label: "Đủ mở lớp", cls: "bg-sky-50 text-sky-700" },
@@ -25,7 +29,7 @@ export async function paidByEntry(entries: { id: string; fee: number }[]) {
 /** Bảng sĩ số: mỗi khóa một dòng. Sĩ số hiện tại = đang chờ (chưa đóng tiền) + đã xếp lớp (đã đóng tiền), gộp mọi lớp đang mở của khóa; tách theo sale: số lượng (SL), doanh thu (DT), đã thanh toán. */
 export async function loadBoard(until?: string) {
   const [courses, sales, entries] = await Promise.all([
-    db.course.findMany({ where: { active: true }, orderBy: [{ program: { order: "asc" } }, { order: "asc" }], include: { program: true, classes: { where: { status: "OPEN" }, select: { maxStudents: true } } } }),
+    db.course.findMany({ where: { active: true }, orderBy: [{ program: { order: "asc" } }, { order: "asc" }], include: { program: true, classes: { where: { status: "OPEN" }, orderBy: { startDate: "asc" }, select: { id: true, code: true, maxStudents: true, startDate: true, endDate: true, totalSessions: true, schedules: { where: { validTo: null }, orderBy: { weekday: "asc" }, select: { weekday: true, startTime: true, endTime: true } }, _count: { select: { enrollments: { where: { status: "ACTIVE" } } } } } } } }),
     db.user.findMany({ where: { role: "SALE", active: true }, orderBy: { shortName: "asc" }, select: { id: true, fullName: true, shortName: true } }),
     db.waitlistEntry.findMany({ where: { status: { in: ["WAITING", "PLACED"] }, ...(until ? { addedAt: { lte: toDate(until) } } : {}) }, select: { id: true, courseId: true, saleId: true, status: true, fee: true, classId: true, lead: { select: { studentId: true } } } }),
   ]);
@@ -41,7 +45,11 @@ export async function loadBoard(until?: string) {
     const min = c.classSizeMin ?? 0;
     const current = mine.length;
     const status: BoardRow["status"] = max && current > max ? "over" : max && current === max ? "full" : current >= min && current > 0 ? "open" : "need";
-    return { courseId: c.id, code: c.code, name: c.name, program: c.program.name, color: c.program.color, min, max, openClasses: c.classes.length, waiting, placed, current, bySale, status };
+    const classes: BoardClass[] = c.classes.map((k) => ({
+      id: k.id, code: k.code, enrolled: k._count.enrollments, max: k.maxStudents, start: toDay(k.startDate), end: k.endDate ? toDay(k.endDate) : null, totalSessions: k.totalSessions,
+      schedule: k.schedules.map((s) => `${WEEKDAY_SHORT[s.weekday]} ${s.startTime}`).join(", "),
+    }));
+    return { courseId: c.id, code: c.code, name: c.name, program: c.program.name, color: c.program.color, min, max, openClasses: c.classes.length, waiting, placed, current, bySale, status, classes };
   }).filter((r) => r.current > 0 || r.openClasses > 0);
   const totals: Record<string, Money> = Object.fromEntries(saleList.map((s) => [s.id, { sl: 0, dt: 0, paid: 0 }]));
   for (const r of rows) for (const [id, m] of Object.entries(r.bySale)) if (totals[id]) { totals[id].sl += m.sl; totals[id].dt += m.dt; totals[id].paid += m.paid; }

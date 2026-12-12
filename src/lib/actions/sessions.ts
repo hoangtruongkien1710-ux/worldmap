@@ -44,6 +44,13 @@ export async function cancelSession(sessionId: string, _: ActionResult, f: FormD
   return run(async () => {
     const user = await requirePermission("class.manage");
     const reason = req(f, "cancelReason", "lý do nghỉ");
+    if (reason.length > 200) throw new UserError(`Lý do nghỉ tối đa 200 ký tự (đang có ${reason.length}).`, "cancelReason");
+    const was = await db.session.findUniqueOrThrow({ where: { id: sessionId }, select: { status: true } });
+    if (was.status === "CANCELLED") {
+      await db.session.update({ where: { id: sessionId }, data: { cancelReason: reason } });
+      await audit(user.id, "cancel-reason", "Session", sessionId, { reason });
+      return "Đã sửa lý do nghỉ.";
+    }
     const n = await db.attendance.count({ where: { sessionId } });
     if (n && !f.get("confirmClear")) throw new UserError("Buổi này đã có điểm danh. Tích ô xác nhận để xóa điểm danh và cho nghỉ.");
     await db.$transaction([

@@ -8,6 +8,9 @@ import { db } from "@/lib/db";
 import { guardPage } from "@/lib/auth/session";
 import { ROLE_LABEL } from "@/lib/auth/permissions";
 import { fmtDate } from "@/lib/dates";
+import { Pager, pageOf } from "@/components/ui/pager";
+
+const SIZE = 20;
 
 export const metadata = { title: "Người dùng" };
 export const dynamic = "force-dynamic";
@@ -27,12 +30,15 @@ const ROLE_NOTE: Record<string, string> = {
   SALE: "Chỉ vào mục Tuyển sinh: gọi tư vấn, chốt khóa, thêm học viên chờ lớp",
 };
 
-export default async function Page() {
+export default async function Page({ searchParams }: { searchParams: Promise<{ p?: string }> }) {
   const me = await guardPage("user.manage");
+  const sp = await searchParams;
   const users = await db.user.findMany({
     include: { classes: { where: { status: "OPEN" }, select: { code: true, color: true } } },
     orderBy: [{ role: "asc" }, { fullName: "asc" }],
   });
+  const page = pageOf(sp.p);
+  const shown = users.slice((page - 1) * SIZE, page * SIZE);
   return (
     <>
       <PageHeader title="Người dùng" subtitle={`${users.length} tài khoản · mật khẩu mẫu Worldmap@2026, cần đổi trước khi dùng thật`}
@@ -60,7 +66,7 @@ export default async function Page() {
               <tr><th className="px-4 py-3">Họ tên</th><th className="px-3 py-3">Tên đăng nhập</th><th className="px-3 py-3">Vai trò</th><th className="px-3 py-3">Điện thoại</th><th className="px-3 py-3">Lớp đang dạy</th><th className="px-4 py-3">Trạng thái</th><th className="w-12" /></tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
-              {users.map((u) => (
+              {shown.map((u) => (
                 <tr key={u.id} className="hover:bg-slate-50/60">
                   <td className="px-4 py-2.5"><div className="font-semibold">{u.fullName}</div><div className="text-xs text-slate-500">Tạo {fmtDate(u.createdAt)}</div></td>
                   <td className="px-3 py-2.5 font-mono text-[13px]">{u.username}</td>
@@ -103,6 +109,7 @@ export default async function Page() {
           </table>
         </div>
       </div>
+      <Pager path="/nguoi-dung" sp={sp} page={page} total={users.length} size={SIZE} unit="tài khoản" />
     </>
   );
 }

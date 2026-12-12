@@ -1,6 +1,9 @@
 import { ActionForm, Field, Grid } from "@/components/ui/modal";
 import { addSession, cancelSession } from "@/lib/actions/sessions";
 import { todayVN } from "@/lib/dates";
+import { ReasonInput } from "./reason-input";
+
+const REASONS = ["Giáo viên ốm – sẽ học bù", "Nghỉ lễ", "Phòng học sửa chữa", "Học viên thi học kỳ"];
 
 export function AddSessionForm({ classId, classes, defaultStart = "18:00", defaultEnd = "19:30", date }: {
   classId?: string; classes?: { id: string; code: string; name: string }[]; defaultStart?: string; defaultEnd?: string; date?: string;
@@ -31,14 +34,12 @@ export function AddSessionForm({ classId, classes, defaultStart = "18:00", defau
   );
 }
 
-export function CancelSessionForm({ sessionId, hasAttendance }: { sessionId: string; hasAttendance: boolean }) {
+/** Cho nghỉ buổi học, hoặc sửa lý do của buổi đã cho nghỉ (`reason` = lý do hiện tại). */
+export function CancelSessionForm({ sessionId, hasAttendance, reason }: { sessionId: string; hasAttendance: boolean; reason?: string | null }) {
   return (
-    <ActionForm action={cancelSession.bind(null, sessionId)} submitLabel="Cho nghỉ" danger>
-      <Field label="Lý do nghỉ">
-        <input name="cancelReason" required className="input" list="ly-do-nghi" placeholder="VD: Giáo viên ốm – sẽ học bù" />
-        <datalist id="ly-do-nghi">
-          <option value="Giáo viên ốm – sẽ học bù" /><option value="Nghỉ lễ" /><option value="Phòng học sửa chữa" /><option value="Học viên thi học kỳ" />
-        </datalist>
+    <ActionForm action={cancelSession.bind(null, sessionId)} submitLabel={reason != null ? "Lưu lý do" : "Cho nghỉ"} danger={reason == null}>
+      <Field label="Lý do nghỉ" hint="Bấm một lý do có sẵn (bấm lý do khác để đổi) hoặc tự gõ, tối đa 200 ký tự">
+        <ReasonInput name="cancelReason" options={REASONS} defaultValue={reason ?? ""} placeholder="VD: Giáo viên ốm – sẽ học bù" />
       </Field>
       {hasAttendance && (
         <label className="flex items-start gap-2 rounded-xl bg-amber-50 p-3 text-sm text-amber-800">
