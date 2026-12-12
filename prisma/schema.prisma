@@ -37,16 +37,16 @@ enum Role {
 
 model User {
   id           String            @id @default(cuid())
-  username     String            @unique
+  username     String @db.VarChar(40)            @unique
   passwordHash String
-  fullName     String
+  fullName     String @db.VarChar(60)
   role         Role
-  phone        String?
+  phone        String? @db.VarChar(15)
   active       Boolean           @default(true)
   branchId     String?
   branch       Branch?           @relation(fields: [branchId], references: [id])
   classes      Class[]           @relation("ClassTeacher")
-  shortName    String? // tên ngắn hiển thị cột sale trên bảng sĩ số ("Thủy", "Đạt béo")
+  shortName    String? @db.VarChar(40) // tên ngắn hiển thị cột sale trên bảng sĩ số ("Thủy", "Đạt béo")
   leads        Lead[]            @relation("LeadSale")
   leadsCreated Lead[]            @relation("LeadCreator")
   batches      LeadImportBatch[] @relation("BatchImporter")
@@ -64,7 +64,7 @@ model Setting {
 
 model Subject {
   id      Int     @id @default(autoincrement())
-  name    String  @unique
+  name    String @db.VarChar(40)  @unique
   classes Class[]
 }
 
@@ -79,7 +79,7 @@ model Grade {
 
 model Room {
   id       Int     @id @default(autoincrement())
-  name     String
+  name     String @db.VarChar(30)
   branchId String?
   branch   Branch? @relation(fields: [branchId], references: [id])
   classes  Class[]
@@ -91,8 +91,8 @@ model Room {
 
 model Program {
   id      String   @id @default(cuid())
-  code    String   @unique // HSK, IELTS, TOEIC
-  name    String
+  code    String @db.VarChar(10)   @unique // HSK, IELTS, TOEIC
+  name    String @db.VarChar(40)
   color   String   @default("#2463eb")
   order   Int      @default(0)
   courses Course[]
@@ -107,8 +107,8 @@ model Course {
   id              String           @id @default(cuid())
   programId       String
   program         Program          @relation(fields: [programId], references: [id])
-  code            String           @unique // "HSK 1", "IELTS FDN", "TOEIC A"
-  name            String // "HSK 1", "IELTS Mindset 1"
+  code            String @db.VarChar(30)           @unique // "HSK 1", "IELTS FDN", "TOEIC A"
+  name            String @db.VarChar(100) // "HSK 1", "IELTS Mindset 1"
   level           String? // "HSK 1", "THCS–THPT", "BASIC"
   description     String? // "Nhập môn tiếng Trung", "Mục tiêu 0–350 điểm"
   target          String? // "Band 3.5–4.5"
@@ -134,8 +134,8 @@ model CourseMaterial {
   id        String   @id @default(cuid())
   courseId  String
   course    Course   @relation(fields: [courseId], references: [id], onDelete: Cascade)
-  title     String
-  url       String? // gắn link (Google Drive, website…)
+  title     String @db.VarChar(120)
+  url       String? @db.VarChar(500) // gắn link (Google Drive, website…)
   fileName  String? // tên file gốc khi tải lên
   filePath  String? // đường dẫn tương đối trong thư mục uploads
   mimeType  String?
@@ -169,8 +169,8 @@ enum ClassStatus {
 
 model Class {
   id            String          @id @default(cuid())
-  code          String          @unique
-  name          String
+  code          String @db.VarChar(30)          @unique
+  name          String @db.VarChar(100)
   branchId      String
   branch        Branch          @relation(fields: [branchId], references: [id])
   courseId      String?
@@ -237,9 +237,9 @@ model Session {
   endTime       String
   status        SessionStatus @default(SCHEDULED)
   source        SessionSource @default(SCHEDULE)
-  cancelReason  String?
-  taughtContent String?
-  homework      String?
+  cancelReason  String? @db.VarChar(200)
+  taughtContent String? @db.VarChar(500)
+  homework      String? @db.VarChar(500)
   attendance    Attendance[]
   createdAt     DateTime      @default(now())
 
@@ -257,18 +257,18 @@ enum StudentStatus {
 model Student {
   id             String        @id @default(cuid())
   code           String        @unique
-  fullName       String
+  fullName       String @db.VarChar(40)
   branchId       String
   branch         Branch        @relation(fields: [branchId], references: [id])
   gradeId        Int?
   grade          Grade?        @relation(fields: [gradeId], references: [id])
-  school         String?
-  phone          String? // số điện thoại của chính học viên
-  parentName     String?
+  school         String? @db.VarChar(100)
+  phone          String? @db.VarChar(15) // số điện thoại của chính học viên
+  parentName     String? @db.VarChar(40)
   parentRelation String?
-  parentPhone    String?
+  parentPhone    String? @db.VarChar(15)
   status         StudentStatus @default(ACTIVE)
-  note           String?
+  note           String? @db.VarChar(1000)
   enrollments    Enrollment[]
   attendance     Attendance[]
   createdAt      DateTime      @default(now())
@@ -316,7 +316,7 @@ model Attendance {
   studentId   String
   student     Student          @relation(fields: [studentId], references: [id])
   status      AttendanceStatus
-  note        String?
+  note        String? @db.VarChar(200)
   updatedById String?
   updatedAt   DateTime         @updatedAt
 
@@ -362,8 +362,8 @@ model Payment {
   entry          WaitlistEntry? @relation(fields: [entryId], references: [id])
   amount         Int
   method         PaymentMethod
-  txnRef         String?
-  note           String?
+  txnRef         String? @db.VarChar(50)
+  note           String? @db.VarChar(200)
   paidAt         DateTime
   collectedById  String
   idempotencyKey String         @unique
@@ -381,7 +381,7 @@ model Adjustment {
   classId     String?
   month       String
   amount      Int // âm = giảm, dương = thu thêm
-  reason      String
+  reason      String @db.VarChar(200)
   createdById String
   createdAt   DateTime @default(now())
 
@@ -475,10 +475,10 @@ model TxnCategory {
 model Supplier {
   id       String    @id @default(cuid())
   code     String    @unique
-  name     String
-  phone    String?
-  taxCode  String?
-  note     String?
+  name     String @db.VarChar(100)
+  phone    String? @db.VarChar(15)
+  taxCode  String? @db.VarChar(20)
+  note     String? @db.VarChar(200)
   txns     CashTxn[]
   payables Payable[]
 }
@@ -519,8 +519,8 @@ model CashTxn {
   categoryId      Int?
   category        TxnCategory? @relation(fields: [categoryId], references: [id])
   amount          Int
-  description     String
-  counterparty    String?
+  description     String @db.VarChar(200)
+  counterparty    String? @db.VarChar(100)
   supplierId      String?
   supplier        Supplier?    @relation(fields: [supplierId], references: [id])
   studentId       String?
@@ -541,7 +541,7 @@ model Payable {
   supplier    Supplier?    @relation(fields: [supplierId], references: [id])
   categoryId  Int?
   category    TxnCategory? @relation(fields: [categoryId], references: [id])
-  description String
+  description String @db.VarChar(200)
   amount      Int
   billDate    DateTime     @db.Date
   dueDate     DateTime     @db.Date
@@ -650,25 +650,25 @@ model Lead {
   batchId        String?
   batch          LeadImportBatch? @relation(fields: [batchId], references: [id])
   receivedAt     DateTime         @db.Date
-  studentName    String
+  studentName    String @db.VarChar(40)
   birthDate      DateTime?        @db.Date
   gender         String?
-  address        String?
-  school         String?
-  studentPhone   String?
-  parentName     String?
+  address        String? @db.VarChar(200)
+  school         String? @db.VarChar(100)
+  studentPhone   String? @db.VarChar(15)
+  parentName     String? @db.VarChar(40)
   parentRelation String?
-  parentPhone    String?
-  interestText   String? // khách điền: "Tiếng Anh lớp 9", "HSK 1"
+  parentPhone    String? @db.VarChar(15)
+  interestText   String? @db.VarChar(200) // khách điền: "Tiếng Anh lớp 9", "HSK 1"
   source         String // Website, Facebook, ... hoặc "Sale tự tìm"
   assignedToId   String?
   assignedTo     User?            @relation("LeadSale", fields: [assignedToId], references: [id])
   assignedAt     DateTime?
   status         LeadStatus       @default(NEW)
   need           String? // nhu cầu / kết quả tư vấn
-  nextAction     String?
+  nextAction     String? @db.VarChar(200)
   nextActionDate DateTime?        @db.Date
-  note           String?
+  note           String? @db.VarChar(1000)
   studentId      String?
   student        Student?         @relation(fields: [studentId], references: [id])
   createdById    String
@@ -691,8 +691,8 @@ model LeadContact {
   userId  String
   user    User     @relation(fields: [userId], references: [id])
   channel String // Điện thoại, Zalo, Facebook, Trực tiếp
-  content String
-  result  String?
+  content String @db.VarChar(1000)
+  result  String? @db.VarChar(200)
 
   @@index([leadId, at])
 }
@@ -713,7 +713,7 @@ model WaitlistEntry {
   saleId        String
   sale          User        @relation("WaitSale", fields: [saleId], references: [id])
   addedAt       DateTime    @db.Date
-  preferredTime String?
+  preferredTime String? @db.VarChar(100)
   fee           Int         @default(0) // học phí đã chốt với học viên (DT), mặc định theo giá khóa
   status        WaitStatus  @default(WAITING)
   classId       String?
@@ -722,8 +722,8 @@ model WaitlistEntry {
   enrollment    Enrollment? @relation(fields: [enrollmentId], references: [id])
   placedAt      DateTime?   @db.Date
   placedById    String?
-  cancelReason  String?
-  note          String?
+  cancelReason  String? @db.VarChar(200)
+  note          String? @db.VarChar(200)
   payments      Payment[]
 
   @@index([courseId, status])

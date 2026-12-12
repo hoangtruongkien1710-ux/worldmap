@@ -1,3 +1,4 @@
+import { unaccentIds } from "@/lib/search";
 import Link from "next/link";
 import { Phones } from "@/components/students/phones";
 import clsx from "clsx";
@@ -55,10 +56,11 @@ export default async function Page({ searchParams }: { searchParams: Promise<Sea
     ...(sp.kh ? { class: { ...(teacherId ? { teacherId } : teacher ? { teacherId: teacher.id } : {}), course: { code: sp.kh } } } : sp.ct ? { class: { ...(teacherId ? { teacherId } : teacher ? { teacherId: teacher.id } : {}), course: { program: { code: sp.ct } } } } : {}),
     ...(joinRange ? { joinDate: { gte: toDate(joinRange.from), lte: toDate(joinRange.to) } } : {}),
   };
+  const qIds = q ? await unaccentIds("Student", q) : [];
   const found = await db.student.findMany({
     where: {
       ...(unassigned ? { enrollments: { none: {} } } : { enrollments: { some: en } }),
-      ...(q ? { OR: [{ fullName: { contains: q, mode: "insensitive" } }, { code: { contains: q, mode: "insensitive" } }, { parentPhone: { contains: q } }, { phone: { contains: q } }, { parentName: { contains: q, mode: "insensitive" } }] } : {}),
+      ...(q ? { OR: [{ fullName: { contains: q, mode: "insensitive" } }, { code: { contains: q, mode: "insensitive" } }, { parentPhone: { contains: q } }, { phone: { contains: q } }, { parentName: { contains: q, mode: "insensitive" } }, { id: { in: qIds } }] } : {}),
     },
     include: {
       enrollments: { include: { class: { select: { id: true, code: true, name: true, color: true, teacherId: true } } }, orderBy: { joinDate: "desc" } },

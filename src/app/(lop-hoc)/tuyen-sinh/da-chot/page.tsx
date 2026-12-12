@@ -1,3 +1,4 @@
+import { unaccentIds } from "@/lib/search";
 import Link from "next/link";
 import clsx from "clsx";
 import type { Prisma } from "@prisma/client";
@@ -28,13 +29,14 @@ export default async function Page({ searchParams }: { searchParams: Promise<Sea
   const isSale = user.role === "SALE";
   const saleKey = sp.hv ? "" : sp.sale ?? (isSale ? user.id : "");
   const q = sp.q?.trim();
+  const qIds = q ? await unaccentIds("Lead", q) : [];
   const where: Prisma.WaitlistEntryWhereInput = {
     status: sp.tt === "cho" ? "WAITING" : sp.tt === "lop" ? "PLACED" : { in: ["WAITING", "PLACED"] },
     ...(saleKey ? { saleId: saleKey } : {}),
     ...(sp.kh ? { course: { code: sp.kh } } : {}),
     ...(sp.lop ? { class: { code: sp.lop } } : {}),
     ...(sp.hv ? { AND: [{ lead: { student: { code: sp.hv } } }] } : {}),
-    ...(q ? { lead: { OR: [{ studentName: { contains: q, mode: "insensitive" } }, { studentPhone: { contains: q } }, { parentPhone: { contains: q } }, { code: { contains: q, mode: "insensitive" } }] } } : {}),
+    ...(q ? { lead: { OR: [{ studentName: { contains: q, mode: "insensitive" } }, { studentPhone: { contains: q } }, { parentPhone: { contains: q } }, { code: { contains: q, mode: "insensitive" } }, { id: { in: qIds } }] } } : {}),
   };
   const [entries, sales, courses, classes] = await Promise.all([
     db.waitlistEntry.findMany({ where, orderBy: { addedAt: "desc" }, include: { lead: { select: { code: true, studentName: true, studentId: true, student: { select: { code: true } } } }, course: { select: { code: true, name: true } }, class: { select: { code: true } }, sale: { select: { fullName: true, shortName: true } } } }),

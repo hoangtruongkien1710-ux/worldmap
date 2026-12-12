@@ -1,3 +1,4 @@
+import { unaccentIds } from "@/lib/search";
 import type { Prisma } from "@prisma/client";
 import { db } from "@/lib/db";
 import { canLead, LEAD_HEAD } from "@/lib/leads/export";
@@ -12,11 +13,12 @@ export async function GET(req: Request) {
   if (!(await canLead("lead.manage"))) return new Response("Không có quyền", { status: 403 });
   const p = new URL(req.url).searchParams;
   const q = p.get("q")?.trim(), sale = p.get("sale"), tt = p.get("tt"), dot = p.get("dot");
+  const qIds = q ? await unaccentIds("Lead", q) : [];
   const where: Prisma.LeadWhereInput = {
     ...(sale === "chua" ? { assignedToId: null } : sale ? { assignedToId: sale } : {}),
     ...(tt && (LEAD_STATUS as readonly string[]).includes(tt) ? { status: tt as LeadStatusKey } : {}),
     ...(dot ? { batchId: dot } : {}),
-    ...(q ? { OR: [{ studentName: { contains: q, mode: "insensitive" } }, { studentPhone: { contains: q } }, { parentPhone: { contains: q } }, { code: { contains: q, mode: "insensitive" } }] } : {}),
+    ...(q ? { OR: [{ studentName: { contains: q, mode: "insensitive" } }, { studentPhone: { contains: q } }, { parentPhone: { contains: q } }, { code: { contains: q, mode: "insensitive" } }, { id: { in: qIds } }] } : {}),
   };
   const leads = await db.lead.findMany({
     where, orderBy: [{ batch: { importedAt: "desc" } }, { seq: "asc" }],

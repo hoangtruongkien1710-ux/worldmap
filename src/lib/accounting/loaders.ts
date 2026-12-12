@@ -1,3 +1,4 @@
+import { unaccentIds } from "@/lib/search";
 import { grossOf } from "./payroll";
 import { db } from "@/lib/db";
 import { toDate, toDay } from "@/lib/dates";
@@ -144,11 +145,12 @@ export type StaffSP = { q?: string; bp?: string; tt?: string; nam?: string };
 
 export async function loadStaff(sp: StaffSP) {
   const q = (sp.q ?? "").trim();
+  const qIds = q ? await unaccentIds("Employee", q) : [];
   const employees = await db.employee.findMany({
     where: {
       ...(sp.bp ? { department: sp.bp } : {}),
       ...(sp.tt === "nghi" ? { active: false } : sp.tt === "tatca" ? {} : { active: true }),
-      ...(q ? { OR: [{ fullName: { contains: q, mode: "insensitive" as const } }, { code: { contains: q, mode: "insensitive" as const } }, { position: { contains: q, mode: "insensitive" as const } }] } : {}),
+      ...(q ? { OR: [{ fullName: { contains: q, mode: "insensitive" as const } }, { code: { contains: q, mode: "insensitive" as const } }, { position: { contains: q, mode: "insensitive" as const } }, { id: { in: qIds } }] } : {}),
     },
     include: { payrollLines: { include: { period: { select: { month: true, status: true } } } } },
     orderBy: { code: "asc" },

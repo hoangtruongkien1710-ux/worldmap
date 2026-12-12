@@ -1,3 +1,4 @@
+import { unaccentIds } from "@/lib/search";
 import Link from "next/link";
 import { FileSpreadsheet, Plus, Upload } from "lucide-react";
 import type { Prisma } from "@prisma/client";
@@ -31,11 +32,12 @@ export default async function Page({ searchParams }: { searchParams: Promise<Sea
   // Sale mặc định xem hồ sơ của mình; chọn "Tất cả" để xem chung (nội bộ, ai cũng xem được).
   const saleKey = sp.sale ?? (isSale ? user.id : "");
   const q = sp.q?.trim();
+  const qIds = q ? await unaccentIds("Lead", q) : [];
   const where: Prisma.LeadWhereInput = {
     ...(saleKey === "chua" ? { assignedToId: null } : saleKey ? { assignedToId: saleKey } : {}),
     ...(sp.tt && (LEAD_STATUS as readonly string[]).includes(sp.tt) ? { status: sp.tt as LeadStatusKey } : {}),
     ...(sp.dot ? { batchId: sp.dot } : {}),
-    ...(q ? { OR: [{ studentName: { contains: q, mode: "insensitive" } }, { parentName: { contains: q, mode: "insensitive" } }, { studentPhone: { contains: q } }, { parentPhone: { contains: q } }, { code: { contains: q, mode: "insensitive" } }] } : {}),
+    ...(q ? { OR: [{ studentName: { contains: q, mode: "insensitive" } }, { parentName: { contains: q, mode: "insensitive" } }, { studentPhone: { contains: q } }, { parentPhone: { contains: q } }, { code: { contains: q, mode: "insensitive" } }, { id: { in: qIds } }] } : {}),
   };
   const page = Math.max(1, Number(sp.p) || 1);
   const [sales, batches, total, leads, courses, counts] = await Promise.all([

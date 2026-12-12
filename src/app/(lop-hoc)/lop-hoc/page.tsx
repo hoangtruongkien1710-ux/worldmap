@@ -1,3 +1,4 @@
+import { unaccentIds } from "@/lib/search";
 import Link from "next/link";
 import { MaterialsList } from "@/components/classes/materials";
 import clsx from "clsx";
@@ -94,6 +95,7 @@ async function ClassList({ programs, sp, teacherId, showPrice, options }: {
   const teacher = teachers.find((t) => t.username === sp.gv);
   const q = sp.q?.trim();
 
+  const qIds = q ? await unaccentIds("Class", q) : [];
   const all = await db.class.findMany({
     where: {
       ...(status ? { status } : {}),
@@ -101,7 +103,7 @@ async function ClassList({ programs, sp, teacherId, showPrice, options }: {
       ...(sp.ct ? { course: { program: { code: sp.ct } } } : {}),
       ...(sp.kh ? { course: { code: sp.kh } } : {}),
       ...(range ? { startDate: { gte: toDate(range.from), lte: toDate(range.to) } } : {}),
-      ...(q ? { OR: [{ name: { contains: q, mode: "insensitive" } }, { code: { contains: q, mode: "insensitive" } }] } : {}),
+      ...(q ? { OR: [{ name: { contains: q, mode: "insensitive" } }, { code: { contains: q, mode: "insensitive" } }, { id: { in: qIds } }] } : {}),
     },
     include: {
       course: { include: { program: true } },
