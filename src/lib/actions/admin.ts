@@ -81,6 +81,15 @@ export async function deleteUser(userId: string, _: ActionResult) {
     if (userId === me.id) throw new UserError("Không thể xóa tài khoản đang đăng nhập.");
     const n = await db.class.count({ where: { teacherId: userId } });
     if (n) throw new UserError(`Tài khoản đang được gán cho ${n} lớp. Hãy đổi giáo viên của các lớp đó hoặc khóa tài khoản thay vì xóa.`);
+    // Sale / người nhập data: còn hồ sơ, lượt chốt, đợt nhập gắn với tài khoản thì không xóa được, hãy khóa.
+    const [leads, created, waits, batches] = await Promise.all([
+      db.lead.count({ where: { assignedToId: userId } }),
+      db.lead.count({ where: { createdById: userId } }),
+      db.waitlistEntry.count({ where: { saleId: userId } }),
+      db.leadImportBatch.count({ where: { importedById: userId } }),
+    ]);
+    const parts = [leads && `phụ trách ${leads} hồ sơ tuyển sinh`, created && `đã tạo ${created} hồ sơ`, waits && `có ${waits} lượt chốt khóa`, batches && `đã nhập ${batches} đợt data`].filter(Boolean);
+    if (parts.length) throw new UserError(`Tài khoản đang ${parts.join(", ")} nên không xóa được (xóa sẽ mất lịch sử doanh số). Hãy KHÓA tài khoản thay vì xóa; muốn giao lại hồ sơ thì dùng chia data.`);
     await db.user.delete({ where: { id: userId } });
     await audit(me.id, "delete", "User", userId);
     return "Đã xóa tài khoản.";
