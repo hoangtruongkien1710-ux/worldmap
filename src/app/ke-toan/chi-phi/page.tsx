@@ -1,3 +1,4 @@
+import { Pager, pageOf, PAGE_SIZE } from "@/components/ui/pager";
 import Link from "next/link";
 import { Banknote, Pencil, Plus, Receipt, ShoppingCart, Trash2, TrendingDown } from "lucide-react";
 import { ActionForm, ConfirmButton, Field, Grid, ModalButton, RowMenu } from "@/components/ui/modal";
@@ -27,7 +28,10 @@ export default async function Page({ searchParams }: { searchParams: Promise<SP>
   const user = await guardPage("accounting.view");
   const post = can(user.role, "accounting.post");
   const sp = await searchParams;
-  const { period, txns, cats, total, owing, inPeriod, billRows, billSort, vRows, vSort } = await loadExpenses(sp);
+  const { period, txns, cats, total, owing, inPeriod, billRows: billAll, billSort, vRows: vAll, vSort } = await loadExpenses(sp);
+  const billPage = pageOf(sp.ph), vPage = pageOf(sp.p);
+  const billRows = billAll.slice((billPage - 1) * PAGE_SIZE, billPage * PAGE_SIZE);
+  const vRows = vAll.slice((vPage - 1) * PAGE_SIZE, vPage * PAGE_SIZE);
   const today = todayVN();
   const [suppliers, outCats, accounts, lookups] = post ? await Promise.all([
     db.supplier.findMany({ orderBy: { name: "asc" } }),
@@ -101,7 +105,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<SP>
                 <tr className="[&>th]:border-b [&>th]:border-slate-200">{bth("hd", "Hóa đơn")}{bth("ncc", "Nhà cung cấp")}{bth("tien", "Số tiền", "right")}{bth("han", "Hạn trả")}{bth("conlai", "Còn nợ", "right")}{post && <th />}</tr>
               </thead>
               <tbody className="[&>tr:nth-child(even)]:bg-slate-50/50 [&>tr>td]:border-b [&>tr>td]:border-slate-100">
-                {billRows.length === 0 && <tr><td colSpan={6} className="px-5 py-8 text-center text-slate-500">Không có hóa đơn mua hàng trong kỳ này.</td></tr>}
+                {billAll.length === 0 && <tr><td colSpan={6} className="px-5 py-8 text-center text-slate-500">Không có hóa đơn mua hàng trong kỳ này.</td></tr>}
                 {billRows.map((p) => {
                   const remain = p.remain;
                   const overdue = remain > 0 && toDay(p.dueDate) < today;
@@ -159,6 +163,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<SP>
                 })}
               </tbody>
             </table>
+          <Pager path="/ke-toan/chi-phi" sp={sp} page={billPage} total={billAll.length} unit="hóa đơn" k="ph" />
           </div>
         </section>
       </div>
@@ -174,7 +179,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<SP>
               <tr className="[&>th]:border-b [&>th]:border-slate-200">{vth("ngay", "Ngày")}{vth("so", "Chứng từ")}{vth("dg", "Diễn giải")}{vth("km", "Khoản mục")}{vth("nguon", "Nguồn tiền")}{vth("tien", "Số tiền", "right")}{post && <th className="w-12" />}</tr>
             </thead>
             <tbody className="[&>tr:nth-child(even)]:bg-slate-50/50 [&>tr>td]:border-b [&>tr>td]:border-slate-100">
-              {vRows.length === 0 && <tr><td colSpan={7} className="px-5 py-8 text-center text-slate-500">Chưa có chứng từ chi trong kỳ.</td></tr>}
+              {vAll.length === 0 && <tr><td colSpan={7} className="px-5 py-8 text-center text-slate-500">Chưa có chứng từ chi trong kỳ.</td></tr>}
               {vRows.map((t) => (
                 <tr key={t.id} className="hover:bg-acc-50/40">
                   <td className="whitespace-nowrap px-5 py-2.5 text-slate-600">{fmtDate(t.date)}</td>
@@ -194,6 +199,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<SP>
               ))}
             </tbody>
           </table>
+          <Pager path="/ke-toan/chi-phi" sp={sp} page={vPage} total={vAll.length} unit="chứng từ" />
         </div>
       </section>
     </>

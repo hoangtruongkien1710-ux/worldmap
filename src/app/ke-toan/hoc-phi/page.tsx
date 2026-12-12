@@ -1,3 +1,4 @@
+import { Pager, pageOf, PAGE_SIZE } from "@/components/ui/pager";
 import Link from "next/link";
 import clsx from "clsx";
 import { ChevronRight, CircleCheck, HandCoins, Receipt } from "lucide-react";
@@ -15,13 +16,15 @@ import { loadFees } from "@/lib/accounting/loaders";
 export const metadata = { title: "Học phí & thu khác" };
 export const dynamic = "force-dynamic";
 
-type SP = PeriodSP & { tt?: string; q?: string; xep?: string; chieu?: string };
+type SP = PeriodSP & { tt?: string; q?: string; xep?: string; chieu?: string; p?: string };
 const BASE = "/ke-toan/hoc-phi";
 
 export default async function Page({ searchParams }: { searchParams: Promise<SP> }) {
   await guardPage("accounting.view");
   const sp = await searchParams;
-  const { period, filter, all, shown, sort } = await loadFees(sp);
+  const { period, filter, all, shown: rows, sort } = await loadFees(sp);
+  const page = pageOf(sp.p);
+  const shown = rows.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
   const sum = (f: (r: (typeof all)[number]) => number) => all.reduce((s, r) => s + f(r), 0);
   const th = (col: string, label: string, align?: "right") => <SortTh col={col} label={label} base={BASE} params={sp} sort={sort} align={align} className="px-3 py-3" />;
 
@@ -82,6 +85,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<SP>
           </table>
         </div>
       </div>
+      <Pager path={BASE} sp={sp} page={page} total={rows.length} unit="phiếu" />
       <p className="mt-3 text-xs text-slate-400">Thu tiền mới làm ở màn <Link href="/hoc-phi" className="underline">Học phí</Link> bên Lớp học; phiếu thu tự sang sổ quỹ / ngân hàng. Bấm tên học viên để xem chi tiết và chứng từ liên quan.</p>
     </>
   );

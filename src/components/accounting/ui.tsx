@@ -1,3 +1,4 @@
+import { Pager, pageOf, PAGE_SIZE } from "@/components/ui/pager";
 import Link from "next/link";
 import clsx from "clsx";
 import { ChevronLeft, ChevronRight } from "lucide-react";
@@ -101,7 +102,10 @@ export function CashBookTable({ opening, rows, totalIn, totalOut, closing, actio
   opening: number; rows: BookRow[]; totalIn: number; totalOut: number; closing: number; action?: (r: BookRow) => React.ReactNode;
   base: string; params: Record<string, string | undefined>; sort: SortState;
 }) {
-  const shown = orderBook(rows, sort);
+  // Tổng thu/chi/tồn tính trên toàn kỳ; bảng chỉ hiện 50 dòng mỗi trang.
+  const ordered = orderBook(rows, sort);
+  const page = pageOf(params.p);
+  const shown = ordered.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
   const th = (col: string, label: string, align?: "right") => <SortTh col={col} label={label} base={base} params={params} sort={sort} align={align} className="px-3 py-3" />;
   return (
     <>
@@ -151,6 +155,7 @@ export function CashBookTable({ opening, rows, totalIn, totalOut, closing, actio
           </table>
         </div>
       </div>
+      <Pager path={base} sp={params} page={page} total={ordered.length} unit="chứng từ" />
     </>
   );
 }

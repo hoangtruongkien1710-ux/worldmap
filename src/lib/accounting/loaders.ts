@@ -42,7 +42,7 @@ export async function loadFees(sp: FeeSP) {
 }
 
 /* ---------------- Chi phí & mua hàng ---------------- */
-export type ExpenseSP = PeriodSP & { q?: string; tt?: string; xep?: string; chieu?: string; xep2?: string; chieu2?: string };
+export type ExpenseSP = PeriodSP & { q?: string; tt?: string; xep?: string; chieu?: string; xep2?: string; chieu2?: string; p?: string; ph?: string };
 
 export async function loadExpenses(sp: ExpenseSP) {
   const period = pickPeriod(sp);
