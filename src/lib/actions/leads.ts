@@ -9,7 +9,8 @@ import { readXlsx } from "@/lib/xlsx-read";
 import { norm } from "@/lib/accounting/payroll";
 import { assignSeq, checkRanges, normPhone, parseLeads, type ParsedLead } from "@/lib/leads/parse";
 import { LEAD_STATUS, SALE_OWN_SOURCE, type LeadStatusKey } from "@/lib/leads/constants";
-import { todayVN, toDate } from "@/lib/dates";
+import { todayVN, toDate, toDay } from "@/lib/dates";
+import { weeklyOverlap, type WeeklyPlan } from "@/lib/schedule/clash";
 import type { ActionResult } from "@/components/ui/modal";
 import { audit, personName, day, int, opt, req, run, str, UserError } from "./util";
 
@@ -333,6 +334,25 @@ export async function cancelWaitlist(entryId: string, _: ActionResult, f: FormDa
 }
 
 
+/** Cảnh báo (không chặn): học viên vừa xếp đang học lớp khác trùng giờ với lớp này. */
+async function studentTimeClashes(classId: string, leadIds: string[]) {
+  const plan = (c: { startDate: Date; endDate: Date | null; schedules: { weekday: number; startTime: string; endTime: string }[] }): WeeklyPlan =>
+    ({ rules: c.schedules, start: toDay(c.startDate), end: c.endDate ? toDay(c.endDate) : null });
+  const sched = { where: { validTo: null }, select: { weekday: true, startTime: true, endTime: true } } as const;
+  const target = await db.class.findUniqueOrThrow({ where: { id: classId }, select: { startDate: true, endDate: true, schedules: sched } });
+  const leads = await db.lead.findMany({ where: { id: { in: leadIds }, studentId: { not: null } }, select: { studentId: true, studentName: true } });
+  const others = await db.enrollment.findMany({
+    where: { studentId: { in: leads.map((l) => l.studentId!) }, status: "ACTIVE", classId: { not: classId }, class: { status: "OPEN" } },
+    select: { studentId: true, class: { select: { code: true, startDate: true, endDate: true, schedules: sched } } },
+  });
+  const out: string[] = [];
+  for (const e of others) {
+    const hit = weeklyOverlap(plan(target), plan(e.class));
+    if (hit) out.push(`${leads.find((l) => l.studentId === e.studentId)?.studentName} đang học lớp ${e.class.code} (${hit})`);
+  }
+  return out;
+}
+
 /** Admin duyệt người chờ vào lớp: tạo (hoặc dùng lại) hồ sơ học viên và ghi danh. */
 export async function placeWaitlist(_: ActionResult, f: FormData) {
   return run(async () => {
@@ -347,6 +367,9 @@ export async function placeWaitlist(_: ActionResult, f: FormData) {
     const wrong = entries.find((e) => cls.courseId && e.courseId !== cls.courseId);
     if (wrong) throw new UserError(`Lớp ${cls.code} thuộc khóa ${cls.course?.name}, còn ${wrong.lead.studentName} chờ khóa ${wrong.course.name}.`, "classId");
     if (cls.maxStudents && cls._count.enrollments + entries.length > cls.maxStudents) throw new UserError(`Lớp ${cls.code} còn ${Math.max(0, cls.maxStudents - cls._count.enrollments)} chỗ (tối đa ${cls.maxStudents}), bạn chọn ${entries.length} học viên.`, "classId");
+    // Học viên đang học lớp khác trùng giờ: cảnh báo, tick "Vẫn xếp" thì cho qua.
+    const clash = await studentTimeClashes(classId, entries.map((e) => e.leadId));
+    if (clash.length && !f.get("confirmClash")) throw new UserError(`Trùng giờ: ${clash.join("; ")}. Nếu vẫn muốn xếp, tick ô "Vẫn xếp dù trùng giờ" rồi bấm lại.`, "confirmClash");
     let created = 0;
     await db.$transaction(async (tx) => {
       for (const e of entries) {

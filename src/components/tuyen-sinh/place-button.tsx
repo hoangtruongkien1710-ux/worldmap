@@ -60,6 +60,7 @@ function PlaceForm({ entries, classes, classId, checked }: { entries: PlaceEntry
           ))}
         </div>
       </div>
+      <label className="flex items-center gap-2 text-sm text-slate-600"><input type="checkbox" name="confirmClash" className="h-4 w-4 accent-brand-500" />Vẫn xếp dù học viên trùng giờ với lớp khác đang học</label>
     </ActionForm>
   );
 }

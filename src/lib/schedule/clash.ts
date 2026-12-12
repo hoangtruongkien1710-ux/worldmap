@@ -28,3 +28,17 @@ export function findClashes(mine: ClashItem[], others: ClashItem[]): Map<string,
   }
   return out;
 }
+/** Lịch tuần của một lớp trong giai đoạn [start, end] (end null = chưa định ngày kết thúc). */
+export type WeeklyPlan = { rules: { weekday: number; startTime: string; endTime: string }[]; start: string; end: string | null };
+
+const WD = ["CN", "T2", "T3", "T4", "T5", "T6", "T7"];
+
+/** Hai lớp có buổi trùng giờ không (cùng thứ, giờ giao nhau, giai đoạn học giao nhau). Trả mô tả buổi trùng đầu tiên hoặc null. */
+export function weeklyOverlap(a: WeeklyPlan, b: WeeklyPlan): string | null {
+  const aEnd = a.end ?? "9999-12-31", bEnd = b.end ?? "9999-12-31";
+  if (a.start > bEnd || b.start > aEnd) return null;
+  for (const x of a.rules) for (const y of b.rules) {
+    if (x.weekday === y.weekday && x.startTime < y.endTime && y.startTime < x.endTime) return `${WD[x.weekday]} ${y.startTime}–${y.endTime}`;
+  }
+  return null;
+}
