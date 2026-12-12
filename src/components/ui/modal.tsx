@@ -5,6 +5,7 @@ import { createPortal } from "react-dom";
 import { useRouter } from "next/navigation";
 import clsx from "clsx";
 import { Check, MoreVertical, X } from "lucide-react";
+import { fieldMax, INPUT_MAX, TEXTAREA_MAX } from "@/lib/validate";
 
 export type ActionResult = { ok: boolean; error?: string; field?: string; message?: string; at?: number };
 export type FormAction = (prev: ActionResult, formData: FormData) => Promise<ActionResult>;
@@ -129,6 +130,13 @@ export function ActionForm({
     el.scrollIntoView({ block: "center", behavior: "smooth" });
     el.focus({ preventScroll: true });
   }, [state]);
+  // Ô chữ chưa khai báo maxLength: gắn theo tiêu chuẩn chung (validate.ts) để không gõ quá được.
+  useEffect(() => {
+    form.current?.querySelectorAll<HTMLInputElement | HTMLTextAreaElement>("input, textarea").forEach((el) => {
+      if (el.maxLength > 0 || (el instanceof HTMLInputElement && !TEXT_TYPES.has(el.type))) return;
+      el.maxLength = fieldMax(el.name) ?? (el.tagName === "TEXTAREA" ? TEXTAREA_MAX : INPUT_MAX);
+    });
+  }, []);
   useLayoutEffect(() => { setInline(!!bad && !!form.current?.querySelector(`[data-field-error="${CSS.escape(bad)}"]`)); }, [bad]);
   // Sửa lại ô sai thì bỏ đánh dấu.
   const onInput = (e: React.FormEvent<HTMLFormElement>) => {

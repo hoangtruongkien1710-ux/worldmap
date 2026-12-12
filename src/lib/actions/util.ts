@@ -2,7 +2,7 @@ import { Prisma } from "@prisma/client";
 import { revalidatePath } from "next/cache";
 import { db } from "@/lib/db";
 import type { ActionResult } from "@/components/ui/modal";
-import { nameError } from "@/lib/validate";
+import { fieldMax, nameError, phoneError, PHONE_FIELDS, SERVER_MAX } from "@/lib/validate";
 
 /** Lỗi nghiệp vụ: hiện nguyên văn cho người dùng. `field` = tên ô bị sai để form đánh dấu đúng ô đó. */
 export class UserError extends Error {
@@ -35,6 +35,7 @@ function explain(e: unknown): string {
     switch (e.code) {
       case "P2000": return "Có ô nhập quá dài so với cho phép. Hãy rút gọn nội dung rồi lưu lại.";
       case "P2003": return "Dữ liệu liên quan không còn (VD: khóa học, phòng hoặc giáo viên vừa bị xóa). Tải lại trang rồi chọn lại.";
+      case "P2011": return "Còn ô bắt buộc chưa nhập. Kiểm tra các ô có dấu * rồi lưu lại.";
       case "P2020": return "Có ô số nhập quá lớn. Kiểm tra lại học phí, số buổi, sĩ số.";
       case "P2025": return "Không tìm thấy dữ liệu cần sửa, có thể đã bị người khác xóa. Tải lại trang.";
     }
@@ -51,6 +52,9 @@ function explain(e: unknown): string {
 export const str = (f: FormData, k: string) => {
   const v = String(f.get(k) ?? "").trim();
   if (/ {2,}/.test(v)) throw new UserError("Không được gõ 2 dấu cách liền nhau.", k);
+  const max = fieldMax(k) ?? SERVER_MAX;
+  if (v.length > max) throw new UserError(`Ô này tối đa ${max} ký tự (đang có ${v.length}). Hãy rút gọn.`, k);
+  if (PHONE_FIELDS.has(k)) { const e = phoneError(v); if (e) throw new UserError(e, k); }
   return v;
 };
 export const opt = (f: FormData, k: string) => str(f, k) || null;

@@ -41,7 +41,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ p
   const shown = users.slice((page - 1) * SIZE, page * SIZE);
   return (
     <>
-      <PageHeader title="Người dùng" subtitle={`${users.length} tài khoản · mật khẩu mẫu Worldmap@2026, cần đổi trước khi dùng thật`}
+      <PageHeader title="Người dùng" subtitle={`${users.length} tài khoản${process.env.SEED_DEMO === "true" ? " · dữ liệu thử: mật khẩu mẫu dùng chung, cần đổi trước khi dùng thật" : ""}`}
         actions={
           <ModalButton variant="primary" label="Thêm tài khoản" icon={<Plus size={16} />} title="Thêm tài khoản">
             <ActionForm action={createUser} submitLabel="Tạo tài khoản">

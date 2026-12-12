@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { nameError, passwordError } from "./validate";
+import { fieldMax, nameError, passwordError, phoneError } from "./validate";
 
 describe("nameError", () => {
   it("nhận tên hợp lệ", () => expect(nameError("Nguyễn Văn An")).toBeNull());
@@ -12,4 +12,27 @@ describe("passwordError", () => {
   it("nhận mật khẩu hợp lệ", () => expect(passwordError("Worldmap@2026")).toBeNull());
   it("chặn dấu cách", () => expect(passwordError("abc def123")).toMatch(/dấu cách/));
   it("chặn quá ngắn", () => expect(passwordError("abc")).toMatch(/8/));
+});
+
+describe("fieldMax", () => {
+  it("ghi chú, lý do tối đa 200; ghi chú từng học viên note_<id> cũng 200", () => {
+    expect(fieldMax("note")).toBe(200);
+    expect(fieldMax("cancelReason")).toBe(200);
+    expect(fieldMax("note_cmx123")).toBe(200);
+  });
+  it("ô chưa khai báo trả undefined (dùng mặc định)", () => expect(fieldMax("abcxyz")).toBeUndefined());
+});
+
+describe("phoneError", () => {
+  it("nhận số VN thường gặp", () => {
+    expect(phoneError("0912345678")).toBeNull();
+    expect(phoneError("0912 345 678")).toBeNull();
+    expect(phoneError("+84 912.345.678")).toBeNull();
+    expect(phoneError("")).toBeNull();
+  });
+  it("chặn chữ và độ dài sai", () => {
+    expect(phoneError("09123abc")).toContain("chỉ gồm chữ số");
+    expect(phoneError("0912")).toContain("8–15");
+    expect(phoneError("0912345678901234")).toContain("8–15");
+  });
 });

@@ -2,6 +2,7 @@ import { ActionForm, Field, Grid } from "@/components/ui/modal";
 import { addSession, cancelSession } from "@/lib/actions/sessions";
 import { todayVN } from "@/lib/dates";
 import { ReasonInput } from "./reason-input";
+import { Time24 } from "@/components/ui/time-24";
 
 const REASONS = ["Giáo viên ốm – sẽ học bù", "Nghỉ lễ", "Phòng học sửa chữa", "Học viên thi học kỳ"];
 
@@ -26,8 +27,8 @@ export function AddSessionForm({ classId, classes, defaultStart = "18:00", defau
       </Field>
       <Grid cols={3}>
         <Field label="Ngày"><input type="date" name="date" defaultValue={date ?? todayVN()} required className="input" /></Field>
-        <Field label="Bắt đầu"><input type="time" name="startTime" defaultValue={defaultStart} required className="input" /></Field>
-        <Field label="Kết thúc"><input type="time" name="endTime" defaultValue={defaultEnd} required className="input" /></Field>
+        <Field label="Bắt đầu (24 giờ)"><Time24 name="startTime" defaultValue={defaultStart} label="Bắt đầu" /></Field>
+        <Field label="Kết thúc (24 giờ)"><Time24 name="endTime" defaultValue={defaultEnd} label="Kết thúc" /></Field>
       </Grid>
       <Field label="Ghi chú / nội dung"><input name="taughtContent" className="input" placeholder="VD: Học bù buổi 12/11" /></Field>
     </ActionForm>
