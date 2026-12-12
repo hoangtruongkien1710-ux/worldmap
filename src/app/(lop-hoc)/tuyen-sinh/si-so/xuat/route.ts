@@ -1,13 +1,15 @@
 import { canLead } from "@/lib/leads/export";
 import { BOARD_STATUS, loadBoard } from "@/lib/leads/board";
+import { readRange } from "@/lib/leads/range";
 import { todayVN } from "@/lib/dates";
 import { xlsxResponse } from "@/lib/xlsx";
 
 /** Xuất bảng sĩ số (khóa × sale). */
 export async function GET(req: Request) {
   if (!(await canLead("lead.view"))) return new Response("Không có quyền", { status: 403 });
-  const den = new URL(req.url).searchParams.get("den") ?? undefined;
-  const { rows, sales, totals } = await loadBoard(den && /^\d{4}-\d{2}-\d{2}$/.test(den) ? den : undefined);
+  const sp = new URL(req.url).searchParams;
+  const { from, to } = readRange(sp.get("tu") ?? undefined, sp.get("den") ?? undefined);
+  const { rows, sales, totals } = await loadBoard(from, to);
   const head = ["Khóa học", "Tên khóa", "Tối đa", "Đang chờ", "Đã vào lớp", "Sĩ số hiện tại", "Tình trạng", ...sales.flatMap((s) => [`${s.name} - SL`, `${s.name} - DT`]), "Tổng SL", "Tổng DT"];
   const body: (string | number)[][] = rows.map((r) => {
     const ms = Object.values(r.bySale);

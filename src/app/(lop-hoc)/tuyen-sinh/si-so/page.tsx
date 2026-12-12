@@ -4,6 +4,8 @@ import { ExportLink } from "@/components/accounting/export-link";
 import { FilterForm } from "@/components/classes/filter-form";
 import { guardPage } from "@/lib/auth/session";
 import { loadBoard, type BoardRow } from "@/lib/leads/board";
+import { quickRanges, readRange } from "@/lib/leads/range";
+import { fmtDate, todayVN } from "@/lib/dates";
 import { PlaceCourseButton, loadPlaceClasses, loadWaiting } from "@/components/tuyen-sinh/place-button";
 
 /** Màu cả hàng theo sĩ số so với sĩ số tối thiểu / tối đa: thiếu, đủ, thừa. */
@@ -19,11 +21,13 @@ import { can } from "@/lib/auth/permissions";
 export const metadata = { title: "Bảng sĩ số" };
 export const dynamic = "force-dynamic";
 
-export default async function Page({ searchParams }: { searchParams: Promise<{ den?: string }> }) {
+export default async function Page({ searchParams }: { searchParams: Promise<{ tu?: string; den?: string }> }) {
   const user = await guardPage("lead.view");
-  const { den } = await searchParams;
-  const until = den && /^\d{4}-\d{2}-\d{2}$/.test(den) ? den : undefined;
-  const { rows, sales, totals } = await loadBoard(until);
+  const sp = await searchParams;
+  const { from, to: until } = readRange(sp.tu, sp.den);
+  const { rows, sales, totals } = await loadBoard(from, until);
+  const quick = quickRanges(todayVN());
+  const rangeLabel = from && until ? `chốt từ ${fmtDate(from)} đến ${fmtDate(until)}` : from ? `chốt từ ${fmtDate(from)}` : until ? `chốt đến ${fmtDate(until)}` : "";
   const manage = can(user.role, "lead.manage");
   const ids = rows.map((r) => r.courseId);
   const [placeClasses, waitingAll] = manage ? await Promise.all([loadPlaceClasses(ids), loadWaiting(ids)]) : [[], []];
@@ -36,9 +40,17 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ d
   return (
     <>
       <PageHeader title="Bảng sĩ số các lớp đang tuyển sinh" subtitle="Sĩ số hiện tại = đang chờ + đã xếp lớp, gộp mọi lớp đang mở của khóa; mỗi cột sale là số học viên sale đó đóng góp"
-        actions={<ExportLink base="/tuyen-sinh/si-so" params={{ den: until }} />} />
-      <FilterForm action="/tuyen-sinh/si-so" resetHref="/tuyen-sinh/si-so" active={!!until} className="card mb-4 flex flex-wrap items-end gap-3 p-3">
-        <label className="block"><span className="mb-1 block text-xs font-semibold text-slate-500">Tính đến ngày chốt</span><input type="date" name="den" defaultValue={until} className="input" /></label>
+        actions={<ExportLink base="/tuyen-sinh/si-so" params={{ tu: from, den: until }} />} />
+      <FilterForm action="/tuyen-sinh/si-so" resetHref="/tuyen-sinh/si-so" active={!!(from || until)} className="card mb-4 flex flex-wrap items-end gap-3 p-3">
+        <label className="block"><span className="mb-1 block text-xs font-semibold text-slate-500">Ngày chốt từ</span><input type="date" name="tu" defaultValue={from} className="input" /></label>
+        <label className="block"><span className="mb-1 block text-xs font-semibold text-slate-500">đến</span><input type="date" name="den" defaultValue={until} className="input" /></label>
+        <div className="flex flex-wrap gap-1.5">
+          {quick.map((q) => {
+            const on = from === q.from && until === q.to;
+            return <Link key={q.key} href={`/tuyen-sinh/si-so?tu=${q.from}&den=${q.to}`} className={on ? "btn btn-primary !px-2.5 !py-1 text-xs" : "btn !px-2.5 !py-1 text-xs"}>{q.label}</Link>;
+          })}
+        </div>
+        {rangeLabel && <span className="text-xs text-slate-500">Đang xem học viên {rangeLabel}. Sĩ số lớp (x/y HV) luôn là sĩ số hiện tại.</span>}
       </FilterForm>
       <div className="xl-wrap">
         <table className="xl min-w-[900px]">

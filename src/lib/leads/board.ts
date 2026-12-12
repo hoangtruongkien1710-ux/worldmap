@@ -1,5 +1,5 @@
 import { db } from "@/lib/db";
-import { toDate, toDay, WEEKDAY_SHORT } from "@/lib/dates";
+import { addDays, toDate, toDay, WEEKDAY_SHORT } from "@/lib/dates";
 
 export type BoardSale = { id: string; name: string };
 export type Money = { sl: number; dt: number; paid: number };
@@ -27,11 +27,11 @@ export async function paidByEntry(entries: { id: string; fee: number }[]) {
 }
 
 /** Bảng sĩ số: mỗi khóa một dòng. Sĩ số hiện tại = đang chờ (chưa đóng tiền) + đã xếp lớp (đã đóng tiền), gộp mọi lớp đang mở của khóa; tách theo sale: số lượng (SL), doanh thu (DT), đã thanh toán. */
-export async function loadBoard(until?: string) {
+export async function loadBoard(from?: string, until?: string) {
   const [courses, sales, entries] = await Promise.all([
     db.course.findMany({ where: { active: true }, orderBy: [{ program: { order: "asc" } }, { order: "asc" }], include: { program: true, classes: { where: { status: "OPEN" }, orderBy: { startDate: "asc" }, select: { id: true, code: true, maxStudents: true, startDate: true, endDate: true, totalSessions: true, schedules: { where: { validTo: null }, orderBy: { weekday: "asc" }, select: { weekday: true, startTime: true, endTime: true } }, _count: { select: { enrollments: { where: { status: "ACTIVE" } } } } } } } }),
     db.user.findMany({ where: { role: "SALE", active: true }, orderBy: { shortName: "asc" }, select: { id: true, fullName: true, shortName: true } }),
-    db.waitlistEntry.findMany({ where: { status: { in: ["WAITING", "PLACED"] }, ...(until ? { addedAt: { lte: toDate(until) } } : {}) }, select: { id: true, courseId: true, saleId: true, status: true, fee: true, classId: true, lead: { select: { studentId: true } } } }),
+    db.waitlistEntry.findMany({ where: { status: { in: ["WAITING", "PLACED"] }, ...(from || until ? { addedAt: { ...(from ? { gte: toDate(from) } : {}), ...(until ? { lt: toDate(addDays(until, 1)) } : {}) } } : {}) }, select: { id: true, courseId: true, saleId: true, status: true, fee: true, classId: true, lead: { select: { studentId: true } } } }),
   ]);
   const money = await paidByEntry(entries);
   const saleList: BoardSale[] = sales.map((s) => ({ id: s.id, name: s.shortName ?? s.fullName }));
