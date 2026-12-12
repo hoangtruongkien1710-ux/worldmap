@@ -40,6 +40,30 @@ export async function saveAttendance(sessionId: string, _: ActionResult, f: Form
   }, PATHS);
 }
 
+/** Sửa điểm danh của một học viên ở một buổi (bấm ô trong bảng điểm danh), kể cả buổi đã lưu. */
+export async function setAttendanceOne(sessionId: string, studentId: string, status: string, note?: string): Promise<ActionResult> {
+  return run(async () => {
+    const user = await requirePermission("attendance.take");
+    if (!["PRESENT", "EXCUSED", "ABSENT"].includes(status)) throw new UserError("Trạng thái không hợp lệ.");
+    const s = await db.session.findUniqueOrThrow({ where: { id: sessionId }, include: { class: true } });
+    if (user.role === "TEACHER" && s.class.teacherId !== user.id) throw new UserError("Bạn chỉ điểm danh được lớp mình dạy.");
+    if (s.status === "CANCELLED") throw new UserError("Buổi này đã cho nghỉ.");
+    if (s.date > toDate(todayVN())) throw new UserError("Chưa đến ngày học, chưa điểm danh được.");
+    const en = await db.enrollment.findFirst({ where: { classId: s.classId, studentId, joinDate: { lte: s.date }, OR: [{ leaveDate: null }, { leaveDate: { gte: s.date } }] } });
+    if (!en) throw new UserError("Học viên chưa học lớp này vào ngày đó.");
+    const n = (note ?? "").trim();
+    if (n.length > 200) throw new UserError("Ghi chú tối đa 200 ký tự.");
+    if (/ {2,}/.test(n)) throw new UserError("Ghi chú không được có 2 dấu cách liền nhau.");
+    await db.attendance.upsert({
+      where: { sessionId_studentId: { sessionId, studentId } },
+      update: { status: status as AttendanceStatus, note: n || null, updatedById: user.id },
+      create: { sessionId, studentId, status: status as AttendanceStatus, note: n || null, updatedById: user.id },
+    });
+    await audit(user.id, "attendance-one", "Session", sessionId, { studentId, status });
+    return "Đã lưu điểm danh.";
+  }, PATHS);
+}
+
 export async function cancelSession(sessionId: string, _: ActionResult, f: FormData) {
   return run(async () => {
     const user = await requirePermission("class.manage");

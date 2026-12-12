@@ -1,4 +1,3 @@
-import { calendarClassWhere, CALENDAR_MIN_SESSIONS } from "@/lib/classes/calendar";
 import Link from "next/link";
 import clsx from "clsx";
 import { CalendarPlus, ChevronLeft, ChevronRight, ClipboardCheck, MapPin, Pencil, RotateCcw, Trash2, User, XCircle } from "lucide-react";
@@ -27,7 +26,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ t
   const openClasses = manage ? await db.class.findMany({ where: { status: "OPEN" }, orderBy: { code: "asc" }, select: { id: true, code: true, name: true } }) : [];
 
   const sessions = await db.session.findMany({
-    where: { date: { gte: toDate(days[0]), lte: toDate(days[6]) }, class: { ...calendarClassWhere, ...(teacherId ? { teacherId } : {}) } },
+    where: { date: { gte: toDate(days[0]), lte: toDate(days[6]) }, ...(teacherId ? { class: { teacherId } } : {}) },
     include: { class: { include: { teacher: true, room: true, _count: { select: { enrollments: { where: { status: "ACTIVE" } } } } } }, _count: { select: { attendance: true } } },
     orderBy: [{ date: "asc" }, { startTime: "asc" }],
   });
@@ -45,7 +44,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ t
     <>
       <PageHeader
         title="Lịch học"
-        subtitle={`Tuần ${fmtDate(days[0])} – ${fmtDate(days[6])} · ${sessions.filter((s) => s.status === "SCHEDULED").length} buổi · không hiện lớp dưới ${CALENDAR_MIN_SESSIONS} buổi`}
+        subtitle={`Tuần ${fmtDate(days[0])} – ${fmtDate(days[6])} · ${sessions.filter((s) => s.status === "SCHEDULED").length} buổi`}
         actions={<>
           {manage && (
             <ModalButton variant="primary" label="Thêm buổi học" icon={<CalendarPlus size={16} />} title="Thêm buổi học bù / buổi thêm" size="sm">
