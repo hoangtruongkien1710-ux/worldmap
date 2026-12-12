@@ -39,3 +39,17 @@ Danh sách kiểm: mục 13–14 của `kinhnghiemappmau.md`. Cách rà: quét t
 
 ## Trạng thái
 Đã rà xong toàn bộ danh sách kiểm. Các mục "Chờ quyết" cần chủ dự án chọn trước khi làm.
+
+## Lượt 2 (12/12/2026) – xử lý danh sách chờ quyết a–j
+| Việc | Kết quả |
+|---|---|
+| a) Trùng phòng P.201 Thứ Hai (IM1-2609 / IM2-2612-01) | Chủ dự án tự đổi phòng/giờ một lớp; lịch học đang hiện ⚠ |
+| b) Khóa đăng nhập 5 lần sai / 15 phút | Đã có sẵn (`src/auth.ts`), báo "thử lại sau 15 phút" |
+| c) Học viên trùng giờ khi xếp lớp | Đã làm: báo tên lớp + giờ trùng, tick "Vẫn xếp dù trùng giờ" mới cho qua |
+| d) Chia trang Kế toán | Đã làm: Học phí, Chi phí, Sổ quỹ, Ngân hàng 50 dòng/trang; tổng tính cả kỳ |
+| e) Số buổi, sĩ số | Đã có giới hạn (số buổi 1–300, sĩ số 1–200) – chặt hơn mức 1–1000 |
+| f) Giới hạn độ dài ở database | Đã làm: migration `20261212100000_field_limits` (48 cột). Sao lưu trước, thử trên DB riêng, dữ liệu cũ không vượt |
+| g) Xóa sale còn hồ sơ | Đã làm: báo số hồ sơ / lượt chốt / đợt nhập, gợi ý KHÓA tài khoản |
+| h) Tìm kiếm không dấu | Đã làm: `unaccent` (migration `20261212100100_unaccent`) ở Học viên, Lớp, Tuyển sinh, Học viên đã chốt, Nhân sự |
+| i) Giáo viên chỉ xem học viên lớp mình | Đã có sẵn: danh sách và trang chi tiết đều lọc theo lớp giáo viên dạy (server) |
+| j) 3 lớp đã bù tay | Giữ nguyên |
