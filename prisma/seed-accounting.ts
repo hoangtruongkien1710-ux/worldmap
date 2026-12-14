@@ -16,7 +16,7 @@ const CASH_ACCOUNTS = [
   { code: "TCB", name: "Techcombank – TK chi", kind: "BANK" as const, bankName: "Techcombank", accountNo: "1903 5566 7788", ledgerCode: "1121", openingBalance: 150_000_000 },
 ];
 
-const CATEGORIES = [
+export const CATEGORIES = [
   { code: "THU_HP", name: "Thu học phí", direction: "IN" as const, creditAccount: "131" },
   { code: "THU_GT", name: "Thu tiền giáo trình, phí thi thử", direction: "IN" as const, creditAccount: "5118" },
   { code: "THU_KHAC", name: "Thu khác", direction: "IN" as const, creditAccount: "711" },
