@@ -20,16 +20,17 @@ fail() { echo "$(date '+%F %T') LỖI: $*" | tee -a "$LOG" >&2; echo "LỖI $(da
 
 docker compose exec -T db pg_dump -U worldmap -d worldmap --no-owner | gzip -9 > "$FILE.tmp" || fail "pg_dump không chạy được (database có đang bật? docker compose ps)"
 gzip -t "$FILE.tmp" || fail "file nén hỏng"
-TAIL=$(gzip -dc "$FILE.tmp" | tail -c 2000)
+TAIL=$(gzip -dc "$FILE.tmp" | tail -c 2000 || true)
 echo "$TAIL" | grep -q "PostgreSQL database dump complete" || fail "bản sao lưu bị cắt giữa chừng"
-gzip -dc "$FILE.tmp" | grep -q 'CREATE TABLE public."User"' || fail "bản sao lưu không có bảng User"
+grep -q 'CREATE TABLE public."User"' <(gzip -dc "$FILE.tmp") || fail "bản sao lưu không có bảng User"
 mv "$FILE.tmp" "$FILE"
 SIZE=$(du -h "$FILE" | cut -f1)
 
 # Bản tuần: Chủ nhật chép thêm 1 bản sang thư mục tuan/
-[ "$(date +%u)" = 7 ] && cp "$FILE" "$BACKUP_DIR/tuan/"
-ls -1t "$BACKUP_DIR"/ngay/worldmap-edu_*.sql.gz 2>/dev/null | tail -n +$((KEEP_DAYS + 1)) | xargs -r rm -f
-ls -1t "$BACKUP_DIR"/tuan/worldmap-edu_*.sql.gz 2>/dev/null | tail -n +$((KEEP_WEEKS + 1)) | xargs -r rm -f
+if [ "$(date +%u)" = 7 ]; then cp "$FILE" "$BACKUP_DIR/tuan/"; fi
+prune() { find "$1" -maxdepth 1 -name 'worldmap-edu_*.sql.gz' -printf '%T@ %p\n' | sort -rn | tail -n +$(($2 + 1)) | cut -d' ' -f2- | xargs -r rm -f; }
+prune "$BACKUP_DIR/ngay" "$KEEP_DAYS"
+prune "$BACKUP_DIR/tuan" "$KEEP_WEEKS"
 
 echo "$(date '+%F %T') OK $FILE ($SIZE)" >> "$LOG"
 echo "OK $(date '+%F %T'): $(basename "$FILE") ($SIZE)" > "$BACKUP_DIR/TRANG-THAI"
