@@ -30,7 +30,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<SP>
 
   return (
     <>
-      <PageHeader title="Học phí & thu khác" subtitle="Học phí ghi nhận khi khai giảng; thu tiền mặt hoặc chuyển khoản theo từng đợt" actions={<ExportLink base={BASE} params={sp} />} />
+      <PageHeader title="Học phí & thu khác" subtitle="Học phí thu theo từng đợt (tiền mặt / chuyển khoản); doanh thu ghi nhận khi học viên vào lớp" actions={<ExportLink base={BASE} params={sp} />} />
       <PeriodBar base={BASE} period={period} params={sp} allowAll />
       <div className="mb-5 grid grid-cols-1 gap-4 sm:grid-cols-3">
         <StatCard tone="indigo" icon={<Receipt size={20} />} label="Học phí đã ghi nhận" value={money(sum((r) => r.total))} hint={`${all.length} phiếu báo học phí · ${period.label}`} />

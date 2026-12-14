@@ -470,7 +470,7 @@ async function Income({ month }: { month: string }) {
         <StatCard tone="violet" icon={<Wallet size={20} />} label={`Lợi nhuận lũy kế ${month.slice(0, 4)}`} value={money(ytd.profit)} hint={`Doanh thu ${money(ytd.totalRevenue)}`} />
       </div>
       <div className="grid gap-6 lg:grid-cols-5">
-        <Section title="Báo cáo kết quả kinh doanh" sub="Theo sổ cái: doanh thu ghi nhận khi chốt học phí, chi phí theo bút toán" className="lg:col-span-3">
+        <Section title="Báo cáo kết quả kinh doanh" sub="Theo sổ cái: doanh thu học phí ghi nhận khi học viên vào lớp (thu trước khi xếp lớp nằm ở TK 3387), chi phí theo bút toán" className="lg:col-span-3">
           <div className="overflow-x-auto">
             <table className="w-full min-w-[560px] text-sm">
               <thead className="bg-slate-50"><tr><th className={TH}>Chỉ tiêu</th><th className={clsx(TH, "text-right")}>{monthLabel(month)}</th><th className={clsx(TH, "text-right")}>Tháng trước</th><th className={clsx(TH, "text-right")}>Lũy kế năm</th></tr></thead>

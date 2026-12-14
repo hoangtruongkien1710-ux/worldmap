@@ -92,7 +92,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Per
               <dd className={`text-lg font-extrabold ${pl.profit >= 0 ? "text-emerald-700" : "text-rose-600"}`}>{money(pl.profit)}</dd>
             </div>
           </dl>
-          <p className="mt-3 text-xs text-slate-400">Doanh thu ghi nhận khi khai giảng. Lương tháng chỉ có sau khi nhập bảng lương.</p>
+          <p className="mt-3 text-xs text-slate-400">Doanh thu học phí ghi nhận khi học viên vào lớp; tiền thu trước khi xếp lớp nằm ở TK 3387 (doanh thu chưa thực hiện). Lương tháng chỉ có sau khi nhập bảng lương.</p>
         </section>
       </div>
 

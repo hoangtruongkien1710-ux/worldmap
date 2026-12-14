@@ -1,4 +1,4 @@
-import { Landmark, Pencil, Plus, Tags, Trash2, Truck } from "lucide-react";
+import { Landmark, Lock, Pencil, Plus, Tags, Trash2, Truck } from "lucide-react";
 import { PageHeader } from "@/components/layout/app-shell";
 import { ActionForm, ConfirmButton, Field, Grid, ModalButton, RowMenu } from "@/components/ui/modal";
 import { db } from "@/lib/db";
@@ -6,9 +6,11 @@ import { guardPage } from "@/lib/auth/session";
 import { can } from "@/lib/auth/permissions";
 import { CHART_OF_ACCOUNTS } from "@/lib/accounting/posting";
 import { cashBalances } from "@/lib/accounting/queries";
-import { todayVN } from "@/lib/dates";
+import { todayVN, toDay } from "@/lib/dates";
+import { MoneyInput } from "@/components/ui/money-input";
 import { money } from "@/lib/money";
-import { deleteCategory, deleteSupplier, saveCashAccount, saveCategory, saveSupplier } from "@/lib/actions/cash";
+import { deleteCategory, deleteSupplier, saveCashAccount, saveCategory, saveSupplier, syncAllOpening, toggleBookLock } from "@/lib/actions/cash";
+import { lockedMonths } from "@/lib/accounting/lock";
 
 export const metadata = { title: "Danh mục" };
 export const dynamic = "force-dynamic";
@@ -18,11 +20,13 @@ const LEAF = CHART_OF_ACCOUNTS.filter((a) => !CHART_OF_ACCOUNTS.some((b) => b.pa
 export default async function Page() {
   const user = await guardPage("accounting.view");
   const post = can(user.role, "accounting.post");
-  const [accounts, cats, suppliers, balances] = await Promise.all([
+  const admin = can(user.role, "settings.manage");
+  const [accounts, cats, suppliers, balances, locked] = await Promise.all([
     db.cashAccount.findMany({ orderBy: { code: "asc" } }),
     db.txnCategory.findMany({ include: { _count: { select: { txns: true } } }, orderBy: [{ direction: "asc" }, { order: "asc" }, { id: "asc" }] }),
     db.supplier.findMany({ include: { _count: { select: { txns: true, payables: true } } }, orderBy: { name: "asc" } }),
     cashBalances(todayVN()),
+    lockedMonths(db),
   ]);
   const bal = (id: string) => (balances as { id: string; balance: number }[]).find((b) => b.id === id)?.balance;
   const accName = (c: string | null) => (c ? `${c} · ${CHART_OF_ACCOUNTS.find((a) => a.code === c)?.name ?? ""}` : "—");
@@ -53,6 +57,28 @@ export default async function Page() {
               ))}
             </tbody>
           </table>
+          {post && (
+            <div className="mt-3 flex items-center justify-between gap-3 rounded-xl bg-slate-50 px-3 py-2 text-xs text-slate-500">
+              <span>Số dư đầu kỳ ghi vào sổ cái: Nợ 1111/1121 – Có 411. Khi bắt đầu dùng thật, sửa từng quỹ nhập số tiền thực có.</span>
+              <ModalButton variant="link" label="Ghi lại vào sổ cái" title="Ghi số dư đầu kỳ vào sổ cái">
+                <ActionForm action={syncAllOpening} submitLabel="Ghi lại">
+                  <p className="text-sm text-slate-600">Ghi lại bút toán số dư đầu kỳ của mọi quỹ và tài khoản ngân hàng theo số đang khai báo (bút toán cũ được thay thế). Dùng một lần cho dữ liệu nhập trước khi có chức năng này.</p>
+                </ActionForm>
+              </ModalButton>
+            </div>
+          )}
+        </Section>
+
+        <Section icon={<Lock size={18} />} title="Khóa sổ theo tháng">
+          <p className="mb-3 text-sm text-slate-600">
+            Tháng đã khóa: không lập, sửa, hủy chứng từ hay thu học phí có ngày trong tháng đó (kể cả ghi lùi ngày).
+            {locked.length ? <> Đang khóa: <b>{locked.map((m) => `${m.slice(5)}/${m.slice(0, 4)}`).join(", ")}</b>.</> : " Chưa khóa tháng nào."}
+          </p>
+          {admin ? (
+            <ActionForm action={toggleBookLock} submitLabel="Khóa / mở khóa" keepOpen>
+              <Field label="Tháng" hint="Tháng chưa khóa → khóa; tháng đang khóa → mở khóa. Chỉ khóa được tháng đã qua."><input type="month" name="month" required max={todayVN().slice(0, 7)} className="input" /></Field>
+            </ActionForm>
+          ) : <p className="text-xs text-slate-400">Chỉ quản trị viên khóa / mở khóa sổ.</p>}
         </Section>
 
         <Section icon={<Truck size={18} />} title="Nhà cung cấp" action={post && (
@@ -131,7 +157,7 @@ function Section({ icon, title, action, className, children }: { icon: React.Rea
   );
 }
 
-function AccountFields({ a }: { a?: { code: string; name: string; kind: string; bankName: string | null; accountNo: string | null; active: boolean } }) {
+function AccountFields({ a }: { a?: { code: string; name: string; kind: string; bankName: string | null; accountNo: string | null; active: boolean; openingBalance: number; openingDate: Date } }) {
   return (
     <>
       <Grid cols={3}>
@@ -145,14 +171,11 @@ function AccountFields({ a }: { a?: { code: string; name: string; kind: string; 
         <Field label="Ngân hàng"><input name="bankName" defaultValue={a?.bankName ?? ""} className="input" /></Field>
         <Field label="Số tài khoản"><input name="accountNo" defaultValue={a?.accountNo ?? ""} className="input" /></Field>
       </Grid>
-      {a ? (
-        <label className="flex items-center gap-2 text-sm"><input type="checkbox" name="active" defaultChecked={a.active} className="h-4 w-4" /> Đang dùng</label>
-      ) : (
-        <Grid>
-          <Field label="Số dư đầu (đ)"><input name="openingBalance" inputMode="numeric" defaultValue="0" className="input" /></Field>
-          <Field label="Tính từ ngày"><input type="date" name="openingDate" defaultValue={todayVN()} required className="input" /></Field>
-        </Grid>
-      )}
+      <Grid>
+        <Field label="Số dư đầu kỳ (đ)" hint="Số tiền thực có tại ngày bắt đầu dùng app"><MoneyInput name="openingBalance" defaultValue={a?.openingBalance ?? 0} label="Số dư đầu kỳ" /></Field>
+        <Field label="Tính từ ngày"><input type="date" name="openingDate" defaultValue={a ? toDay(a.openingDate) : todayVN()} required className="input" /></Field>
+      </Grid>
+      {a && <label className="flex items-center gap-2 text-sm"><input type="checkbox" name="active" defaultChecked={a.active} className="h-4 w-4" /> Đang dùng</label>}
     </>
   );
 }

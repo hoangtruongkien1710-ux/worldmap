@@ -32,7 +32,9 @@ export async function recordEntryPayment(tx: Tx, i: {
   const className = e.class?.name ?? e.course.name;
   if (!invoice) {
     const today = todayVN();
-    const item: InvoiceItem = { classId: e.classId ?? `entry:${e.id}`, entryId: e.id, className, gross: e.fee, discount: 0, amount: e.fee };
+    // Chưa có lớp: ghi Có 3387 (doanh thu chưa thực hiện); khi xếp lớp mới chuyển sang 5113 (xem attachEntryToClass).
+    const deferred = !e.classId;
+    const item: InvoiceItem = { classId: e.classId ?? `entry:${e.id}`, entryId: e.id, className, gross: e.fee, discount: 0, amount: e.fee, ...(deferred ? { deferred } : {}) };
     const same = invoices.find((v) => v.month === monthOf(today));
     invoice = same
       ? await tx.invoice.update({ where: { id: same.id }, data: { lockedAmount: (same.lockedAmount ?? 0) + e.fee, lockedDetail: [...((same.lockedDetail ?? []) as InvoiceItem[]), item] as never } })
@@ -40,7 +42,7 @@ export async function recordEntryPayment(tx: Tx, i: {
     await postEntry(tx, {
       date: toDate(today), voucherType: "HP", voucherNo: await nextEntryNo(tx, "HP", today),
       description: `Ghi nhận học phí ${className} – ${e.lead.studentName}`, sourceType: "Invoice", sourceId: invoice.id,
-      lines: [{ accountCode: "131", debit: e.fee, studentId }, { accountCode: "5113", credit: e.fee, studentId }],
+      lines: [{ accountCode: "131", debit: e.fee, studentId }, { accountCode: deferred ? "3387" : "5113", credit: e.fee, studentId }],
     });
   }
   const payment = await tx.payment.create({
@@ -57,12 +59,21 @@ export async function recordEntryPayment(tx: Tx, i: {
 }
 
 /** Khi xếp lớp: gắn các khoản đã thu / phiếu học phí của lượt chốt vào lớp để công nợ theo lớp khớp. */
-export async function attachEntryToClass(tx: Tx, entryId: string, classId: string, className: string, studentId: string) {
+export async function attachEntryToClass(tx: Tx, entryId: string, classId: string, className: string, studentId: string, day: string = todayVN()) {
   await tx.payment.updateMany({ where: { entryId }, data: { classId } });
   const invoices = await tx.invoice.findMany({ where: { studentId } });
   for (const v of invoices) {
     const items = (v.lockedDetail ?? []) as InvoiceItem[];
-    if (!items.some((it) => it.entryId === entryId)) continue;
-    await tx.invoice.update({ where: { id: v.id }, data: { lockedDetail: items.map((it) => (it.entryId === entryId ? { ...it, classId, className } : it)) as never } });
+    const it = items.find((x) => x.entryId === entryId);
+    if (!it) continue;
+    await tx.invoice.update({ where: { id: v.id }, data: { lockedDetail: items.map((x) => (x.entryId === entryId ? { ...x, classId, className, deferred: undefined } : x)) as never } });
+    // Học phí thu trước đang treo 3387 → ghi nhận doanh thu khi vào lớp.
+    if (it.deferred && it.amount > 0) {
+      await postEntry(tx, {
+        date: toDate(day), voucherType: "HP", voucherNo: await nextEntryNo(tx, "HP", day),
+        description: `Ghi nhận doanh thu khi xếp lớp ${className}`, sourceType: "Invoice", sourceId: v.id,
+        lines: [{ accountCode: "3387", debit: it.amount, studentId }, { accountCode: "5113", credit: it.amount, studentId, classId }],
+      });
+    }
   }
 }

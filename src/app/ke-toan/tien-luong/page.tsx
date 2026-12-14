@@ -114,6 +114,12 @@ export default async function Page({ searchParams }: { searchParams: Promise<SP>
         <StatCard tone="sky" icon={<ShieldCheck size={20} />} label="BHXH + thuế + ứng lương" value={money(sum((l) => l.insurance + l.pit + l.advance))} hint={`BHXH ${money(sum((l) => l.insurance))} · Thuế ${money(sum((l) => l.pit))} · Ứng ${money(sum((l) => l.advance))}`} />
         <StatCard tone="emerald" icon={<Users size={20} />} label="Thực lĩnh" value={money(sum((l) => l.netPay))} />
       </div>
+      {sum((l) => l.advance) !== data.advancePaid && (
+        <p className="mb-4 rounded-xl bg-amber-50 px-3 py-2 text-sm text-amber-800">
+          Ứng lương trong bảng {money(sum((l) => l.advance))}, nhưng phiếu chi “Trả lương” (ứng) đã lập trong tháng là {money(data.advancePaid)}.
+          Hãy lập phiếu chi khoản mục “Trả lương” cho phần đã ứng (ở Quỹ tiền mặt / Ngân hàng), nếu không TK 334 sẽ còn treo phần chênh lệch.
+        </p>
+      )}
       <div className="card overflow-hidden">
         <div className="max-h-[70vh] overflow-auto">
           <table className="w-full min-w-[1500px] border-separate border-spacing-0 text-sm">

@@ -1,5 +1,8 @@
 import type { Prisma, PrismaClient } from "@prisma/client";
 
+import { toDay } from "../dates";
+import { assertOpenDay } from "./lock";
+
 type Tx = PrismaClient | Prisma.TransactionClient;
 
 export type EntryLine = {
@@ -44,6 +47,7 @@ export function validateEntry(lines: EntryLine[]): void {
 export async function postEntry(db: Tx, input: EntryInput) {
   const lines = input.lines.filter((l) => (l.debit ?? 0) > 0 || (l.credit ?? 0) > 0);
   validateEntry(lines);
+  await assertOpenDay(db, toDay(input.date));
   return db.journalEntry.create({
     data: {
       date: input.date,

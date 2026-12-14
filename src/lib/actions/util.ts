@@ -17,6 +17,7 @@ export async function run(fn: () => Promise<string | void>, paths: string[] = ["
     return { ok: true, message: message || undefined, at: Date.now() };
   } catch (e) {
     if (e instanceof Error && e.name === "CashShortError") return { ok: false, error: e.message, field: "amount", at: Date.now() };
+    if (e instanceof Error && e.name === "BookLockedError") return { ok: false, error: e.message, at: Date.now() };
     if (e instanceof UserError) return { ok: false, error: e.message, field: e.field, at: Date.now() };
     if (e instanceof Prisma.PrismaClientKnownRequestError && e.code === "P2002") {
       const f = String((e.meta?.target as string[] | string | undefined) ?? "");

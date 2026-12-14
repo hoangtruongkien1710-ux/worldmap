@@ -5,6 +5,8 @@ import { requirePermission } from "@/lib/auth/session";
 import { assertEnoughCash, createCashTxn, voidCashTxn } from "@/lib/accounting/cash-service";
 import { nextCashCode } from "@/lib/accounting/vouchers";
 import { postEntry } from "@/lib/accounting/posting";
+import { syncOpeningEntry } from "@/lib/accounting/opening";
+import { assertOpenDay, LOCK_KEY, lockedMonths } from "@/lib/accounting/lock";
 import { todayVN, toDate, toDay } from "@/lib/dates";
 import type { ActionResult } from "@/components/ui/modal";
 import { audit, day, int, opt, req, run, UserError } from "./util";
@@ -98,6 +100,7 @@ export async function updateVoucher(txnId: string, _: ActionResult, f: FormData)
     const d = day(f, "date", "ngày chứng từ");
     const description = req(f, "description", "diễn giải");
     await db.$transaction(async (tx) => {
+      await assertOpenDay(tx, toDay(t.date), d);
       const entry = await tx.journalEntry.findFirst({ where: { sourceType: "CashTxn", sourceId: t.id } });
       if (!entry) throw new UserError("Không tìm thấy bút toán của chứng từ này.");
       let lines: { accountCode: string; debit?: number; credit?: number; cashAccountId?: string | null; supplierId?: string | null }[];
@@ -154,6 +157,7 @@ export async function updatePayable(payableId: string, _: ActionResult, f: FormD
     const cat = await db.txnCategory.findUniqueOrThrow({ where: { id: categoryId } });
     if (!cat.debitAccount || cat.direction !== "OUT") throw new UserError("Chọn khoản mục chi.", "categoryId");
     await db.$transaction(async (tx) => {
+      await assertOpenDay(tx, toDay(p.billDate), billDate);
       const entry = await tx.journalEntry.findFirst({ where: { sourceType: "Payable", sourceId: p.id } });
       await tx.payable.update({ where: { id: p.id }, data: { description, amount, supplierId, categoryId, billDate: toDate(billDate), dueDate: toDate(dueDate) } });
       if (entry) {
@@ -252,13 +256,15 @@ export async function saveCashAccount(id: string | null, _: ActionResult, f: For
     const user = await requirePermission("accounting.post");
     const kind = f.get("kind") === "BANK" ? "BANK" : "CASH";
     const data = { name: req(f, "name", "tên"), bankName: opt(f, "bankName"), accountNo: opt(f, "accountNo") };
-    if (id) {
-      await db.cashAccount.update({ where: { id }, data: { ...data, active: f.get("active") === "on" } });
-    } else {
-      await db.cashAccount.create({
-        data: { ...data, kind, code: req(f, "code", "mã").toUpperCase(), ledgerCode: kind === "BANK" ? "1121" : "1111", openingBalance: int(f, "openingBalance", undefined, true) ?? 0, openingDate: toDate(day(f, "openingDate", "ngày số dư đầu")) },
-      });
-    }
+    const opening = { openingBalance: int(f, "openingBalance", undefined, true) ?? 0, openingDate: toDate(day(f, "openingDate", "ngày số dư đầu")) };
+    await db.$transaction(async (tx) => {
+      const row = id
+        ? await tx.cashAccount.update({ where: { id }, data: { ...data, ...opening, active: f.get("active") === "on" } })
+        : await tx.cashAccount.create({ data: { ...data, ...opening, kind, code: req(f, "code", "mã").toUpperCase(), ledgerCode: kind === "BANK" ? "1121" : "1111" } });
+      // Số dư đầu kỳ luôn có bút toán Nợ 111/112 – Có 411; đổi số dư không được làm âm quỹ ở các ngày sau.
+      await syncOpeningEntry(tx, row.id);
+      await assertEnoughCash(tx, row.id, toDay(row.openingDate), 0);
+    });
     await audit(user.id, id ? "update" : "create", "CashAccount", id ?? undefined);
     return "Đã lưu.";
   }, PATHS);
@@ -318,5 +324,32 @@ export async function saveCashCount(accountId: string, d: string, _: ActionResul
     await db.cashCount.upsert({ where: { accountId_date: { accountId, date: toDate(d) } }, update: { counted, note }, create: { accountId, date: toDate(d), counted, note } });
     await audit(user.id, "count", "CashAccount", accountId, { day: d, counted });
     return "Đã lưu kết quả kiểm quỹ.";
+  }, PATHS);
+}
+
+/** Ghi (lại) số dư đầu kỳ của mọi quỹ / tài khoản ngân hàng vào sổ cái. */
+export async function syncAllOpening(_: ActionResult) {
+  return run(async () => {
+    const user = await requirePermission("accounting.post");
+    const accounts = await db.cashAccount.findMany({ select: { id: true } });
+    await db.$transaction(async (tx) => { for (const a of accounts) await syncOpeningEntry(tx, a.id); });
+    await audit(user.id, "sync-opening", "CashAccount");
+    return `Đã ghi số dư đầu kỳ của ${accounts.length} quỹ / tài khoản vào sổ cái.`;
+  }, PATHS);
+}
+
+/** Khóa / mở khóa sổ một tháng (chỉ quản trị viên). Tháng đã khóa: không lập, sửa, hủy chứng từ có ngày trong tháng. */
+export async function toggleBookLock(_: ActionResult, f: FormData) {
+  return run(async () => {
+    const user = await requirePermission("settings.manage");
+    const month = req(f, "month", "tháng");
+    if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(month)) throw new UserError("Chọn tháng hợp lệ.", "month");
+    const months = await lockedMonths(db);
+    const lock = !months.includes(month);
+    if (lock && month >= todayVN().slice(0, 7)) throw new UserError("Chỉ khóa được tháng đã qua.", "month");
+    const next = lock ? [...months, month].sort() : months.filter((m) => m !== month);
+    await db.setting.upsert({ where: { key: LOCK_KEY }, update: { value: next }, create: { key: LOCK_KEY, value: next } });
+    await audit(user.id, lock ? "lock-month" : "unlock-month", "Setting", LOCK_KEY, { month });
+    return `${lock ? "Đã khóa" : "Đã mở khóa"} sổ tháng ${month.slice(5)}/${month.slice(0, 4)}.`;
   }, PATHS);
 }

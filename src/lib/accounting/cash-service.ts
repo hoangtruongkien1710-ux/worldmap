@@ -3,6 +3,7 @@ import { postEntry, type EntryLine } from "./posting";
 import { cashVoucherType, nextCashCode } from "./vouchers";
 import { toDate, toDay } from "../dates";
 import { lowestBalanceAfter } from "./cash";
+import { assertOpenDay } from "./lock";
 
 type Tx = PrismaClient | Prisma.TransactionClient;
 
@@ -66,6 +67,7 @@ export async function createCashTxn(tx: Tx, i: CashTxnInput) {
 export async function voidCashTxn(tx: Tx, txnId: string, day: string) {
   const txn = await tx.cashTxn.findUniqueOrThrow({ where: { id: txnId } });
   if (txn.voidedAt) return txn;
+  await assertOpenDay(tx, toDay(txn.date)); // chứng từ thuộc tháng đã khóa thì không hủy được
   const entries = await tx.journalEntry.findMany({ where: { sourceType: "CashTxn", sourceId: txn.id }, include: { lines: true } });
   for (const e of entries) {
     await postEntry(tx, {

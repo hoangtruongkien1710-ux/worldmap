@@ -1,7 +1,7 @@
 import { unaccentIds } from "@/lib/search";
 import { grossOf } from "./payroll";
 import { db } from "@/lib/db";
-import { toDate, toDay } from "@/lib/dates";
+import { addDays, monthRange, toDate, toDay } from "@/lib/dates";
 import { monthsIn, pickPeriod, type PeriodSP } from "./period";
 import { ledgerSums, prevDay } from "./queries";
 import { parseSort, sortRows } from "@/lib/sort";
@@ -137,7 +137,13 @@ export async function loadPayroll(sp: PayrollSP) {
     chucvu: (l) => l.employee.position ?? "", dinhmuc: (l) => l.salaryNorm, tangca: (l) => l.overtimePay, le: (l) => l.holidayPay, tong: (l) => grossOf(l), ung: (l) => l.advance,
     phucap: (l) => l.allowance, thuong: (l) => l.bonus, bhxh: (l) => l.insurance, thue: (l) => l.pit, thuclinh: (l) => l.netPay,
   });
-  return { periods, period, lines, sort };
+  // Ứng lương trong file phải khớp các phiếu chi "Trả lương" đã ứng trong tháng (Nợ 334), nếu không TK 334 sẽ treo.
+  const { from, to } = monthRange(period.month);
+  const advancePaid = (await db.cashTxn.aggregate({
+    where: { voidedAt: null, type: "OUT", payrollPeriodId: null, category: { code: "CHI_LUONG" }, date: { gte: toDate(from), lt: toDate(addDays(to, 1)) } },
+    _sum: { amount: true },
+  }))._sum.amount ?? 0;
+  return { periods, period, lines, sort, advancePaid };
 }
 
 /* ---------------- Hồ sơ lương nhân sự ---------------- */

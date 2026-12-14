@@ -1,6 +1,7 @@
 import { db } from "@/lib/db";
 
-export type InvoiceItem = { classId: string; entryId?: string; className: string; gross: number; discount: number; amount: number; note?: string };
+/** `deferred`: học phí thu trước khi có lớp, đang treo ở 3387 (doanh thu chưa thực hiện), chuyển sang 5113 khi xếp lớp. */
+export type InvoiceItem = { classId: string; entryId?: string; className: string; gross: number; discount: number; amount: number; note?: string; deferred?: boolean };
 
 /** Phiếu học phí đã chốt kèm số đã thu, còn nợ. Lọc theo học viên nếu cần. */
 export async function loadInvoices(where: { studentId?: string | { in: string[] } } = {}) {

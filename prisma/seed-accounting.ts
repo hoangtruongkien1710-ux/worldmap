@@ -6,6 +6,7 @@ import type { PrismaClient } from "@prisma/client";
 import { CHART_OF_ACCOUNTS, postEntry, type EntryLine } from "../src/lib/accounting/posting";
 import { addDays, monthRange, shiftMonth, toDate, toDay } from "../src/lib/dates";
 import { roundTo } from "../src/lib/money";
+import { syncOpeningEntry } from "../src/lib/accounting/opening";
 
 const START = "2026-09-01"; // ngày bắt đầu dùng phần mềm kế toán (số dư đầu kỳ)
 
@@ -63,6 +64,7 @@ export async function seedAccounting(db: PrismaClient, rand: () => number, today
   for (const a of CASH_ACCOUNTS) {
     const row = await db.cashAccount.upsert({ where: { code: a.code }, update: {}, create: { ...a, openingDate: toDate(START) } });
     acc[a.code] = row;
+    await syncOpeningEntry(db, row.id); // số dư đầu vào sổ cái: bảng cân đối khớp sổ quỹ
   }
   const cat: Record<string, number> = {};
   for (const [i, c] of CATEGORIES.entries()) {

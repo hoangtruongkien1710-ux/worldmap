@@ -6,6 +6,7 @@ import { readXlsx } from "@/lib/xlsx-read";
 import { departmentOf, grossOf, netOf, norm, parsePayroll, type ParsedRow } from "@/lib/accounting/payroll";
 import { createCashTxn, voidCashTxn } from "@/lib/accounting/cash-service";
 import { postEntry } from "@/lib/accounting/posting";
+import { assertOpenDay } from "@/lib/accounting/lock";
 import { monthRange, todayVN, toDate } from "@/lib/dates";
 import type { ActionResult } from "@/components/ui/modal";
 import { audit, personName, day, int, req, run, str, UserError } from "./util";
@@ -146,6 +147,7 @@ export async function unlockPayroll(periodId: string, _: ActionResult) {
     if (p.status === "PAID") throw new UserError("Đã trả lương. Hãy “Hủy trả lương” trước.");
     if (p.status !== "LOCKED") throw new UserError("Bảng lương chưa chốt.");
     await db.$transaction(async (tx) => {
+      await assertOpenDay(tx, monthRange(p.month).to);
       await tx.journalEntry.deleteMany({ where: { sourceType: "PayrollPeriod", sourceId: p.id, voucherType: "LUONG" } });
       await tx.payrollPeriod.update({ where: { id: p.id }, data: { status: "IMPORTED" } });
     });
