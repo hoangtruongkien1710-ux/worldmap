@@ -53,3 +53,4 @@
 - 14/12/2026: Triển khai VPS: prisma/khoi-tao.ts (DB sạch: cơ sở, hệ thống TK, khoản mục, admin đầu tiên tự đặt mật khẩu); scripts/saoluu-db.sh (hằng ngày, kiểm bản dump, giữ 14 ngày + 8 tuần) và scripts/khoiphuc-db.sh; capnhat.sh đọc PM2_NAME/BACKUP_DIR từ .env.
 - 14/12/2026: khoi-tao: câu hỏi hiện rõ khi gõ tay (trước bị che thành "> "); thêm --hien để mật khẩu hiện khi gõ.
 - 14/12/2026: VPS chạy thật: ~/worldmap-edu, pm2 worldmap-edu nghe 127.0.0.1:3305, nginx + HTTPS https://quantri.worldmap.edu.vn, DB 127.0.0.1:5442, sao lưu 2:15 hằng ngày.
+- 14/12/2026: scripts/keo-saoluu-ve-may.ps1: kéo bản sao lưu VPS về máy (../sao-luu-vps, giữ 30 bản), Task Scheduler chạy 9:00 hằng ngày.
