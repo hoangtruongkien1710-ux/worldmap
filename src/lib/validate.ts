@@ -6,6 +6,8 @@ export const NAME_MAX = 40;
 export function nameError(v: string, label = "Họ tên"): string | null {
   if (v.length > NAME_MAX) return `${label} tối đa ${NAME_MAX} ký tự (đang có ${v.length}).`;
   if (/\s{2,}/.test(v)) return `${label} không được có 2 dấu cách liền nhau.`;
+  // Chỉ chữ cái (có dấu), dấu cách và . - ' (VD: "Nguyễn Thị A.", "O'Brien"); chặn emoji, số, ký hiệu.
+  if (/[^\p{L}\p{M}\s.'’-]/u.test(v)) return `${label} chỉ gồm chữ cái, dấu cách và dấu . - ' (không dùng số, emoji, ký hiệu).`;
   return null;
 }
 

@@ -4,6 +4,9 @@ import { db } from "@/lib/db";
 import { guardPage } from "@/lib/auth/session";
 import { can } from "@/lib/auth/permissions";
 import { Pager, pageOf } from "@/components/ui/pager";
+import { Upload } from "lucide-react";
+import { ModalButton } from "@/components/ui/modal";
+import { LeadImportForm } from "@/components/tuyen-sinh/import-form";
 
 const SIZE = 20;
 
@@ -26,7 +29,8 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ p
   const name = new Map(sales.map((s) => [s.id, s.shortName ?? s.fullName]));
   return (
     <>
-      <PageHeader title="Đợt nhập data" subtitle="Mỗi đợt ghi rõ nguồn data, thời gian nhập và tài khoản nhập" />
+      <PageHeader title="Đợt nhập data" subtitle="Mỗi đợt ghi rõ nguồn data, thời gian nhập và tài khoản nhập"
+        actions={manage ? <ModalButton label="Nhập Excel" icon={<Upload size={16} />} title="Nhập data đăng ký từ Excel" size="lg" variant="primary"><LeadImportForm /></ModalButton> : undefined} />
       <div className="xl-wrap">
         <table className="xl min-w-[900px]">
           <thead><tr><th>Nguồn data</th><th>Thời gian nhập</th><th>Tài khoản nhập</th><th>File</th><th className="text-right">Hồ sơ</th><th className="text-right">Bỏ qua trùng</th><th>Đã chia</th><th /></tr></thead>

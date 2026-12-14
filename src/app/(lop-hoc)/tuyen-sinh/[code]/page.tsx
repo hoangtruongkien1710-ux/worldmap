@@ -8,7 +8,7 @@ import { LeadFields, CourseFields } from "@/components/tuyen-sinh/lead-fields";
 import { db } from "@/lib/db";
 import { guardPage } from "@/lib/auth/session";
 import { can } from "@/lib/auth/permissions";
-import { fmtDate } from "@/lib/dates";
+import { fmtDate, todayVN } from "@/lib/dates";
 import { EntryPay } from "@/components/tuyen-sinh/entry-pay";
 import { loadEntryPays, loadPayAccounts } from "@/lib/leads/pay";
 import { PlaceButton, loadPlaceClasses, loadWaiting } from "@/components/tuyen-sinh/place-button";
@@ -64,7 +64,7 @@ export default async function Page({ params }: { params: Promise<{ code: string 
               <Field label="Kết quả"><input name="result" className="input" /></Field>
               <Grid>
                 <Field label="Việc cần làm tiếp"><input name="nextAction" defaultValue={l.nextAction ?? ""} className="input" /></Field>
-                <Field label="Hẹn ngày"><input type="date" name="nextActionDate" defaultValue={l.nextActionDate?.toISOString().slice(0, 10) ?? ""} className="input" /></Field>
+                <Field label="Hẹn ngày"><input type="date" name="nextActionDate" min={todayVN()} defaultValue={l.nextActionDate?.toISOString().slice(0, 10) ?? ""} className="input" /></Field>
               </Grid>
             </ActionForm>
           </ModalButton>}

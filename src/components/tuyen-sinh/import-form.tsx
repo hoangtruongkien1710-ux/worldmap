@@ -15,11 +15,12 @@ export function LeadImportForm() {
   const [source, setSource] = useState("");
   const [note, setNote] = useState("");
   const [dup, setDup] = useState(false);
+  const [skipBad, setSkipBad] = useState(false);
   const [prev, setPrev] = useState<LeadPreview | null>(null);
   const [err, setErr] = useState("");
   const [busy, start] = useTransition();
 
-  const fd = () => { const f = new FormData(); if (file) f.set("file", file); f.set("source", source.trim()); f.set("note", note); if (dup) f.set("includeDup", "1"); return f; };
+  const fd = () => { const f = new FormData(); if (file) f.set("file", file); f.set("source", source.trim()); f.set("note", note); if (dup) f.set("includeDup", "1"); if (skipBad) f.set("skipBad", "1"); return f; };
   const preview = () => start(async () => {
     setErr(""); setPrev(null);
     if (!file) { setErr("Chọn file Excel (.xlsx) data đăng ký."); return; }
@@ -31,7 +32,8 @@ export function LeadImportForm() {
     const r = await importLeads({ ok: false }, fd());
     if (r.ok) { router.refresh(); close(); } else setErr(r.error ?? "Không nhập được.");
   });
-  const blocked = !prev || !prev.ok || prev.blocking > 0 || (!dup && prev.dupCount === prev.rows.length);
+  const badRows = prev?.ok ? prev.rows.filter((r) => r.errors.length).length : 0;
+  const blocked = !prev || !prev.ok || prev.rows.length === 0 || (badRows > 0 && !skipBad) || badRows === prev.rows.length || (!dup && prev.dupCount === prev.rows.length);
   return (
     <div className="space-y-4">
       <div className="grid gap-3 sm:grid-cols-2">
@@ -71,7 +73,12 @@ export function LeadImportForm() {
               </tbody>
             </table>
           </div>
-          {prev.blocking > 0 && <div className="rounded-xl bg-rose-50 px-3 py-2 text-sm text-rose-700">Có dòng lỗi (tô đỏ). Sửa file rồi chọn lại.</div>}
+          {badRows > 0 && (
+            <div className="space-y-2 rounded-xl bg-rose-50 px-3 py-2 text-sm text-rose-700">
+              <div>Có {badRows} dòng lỗi (tô đỏ). Sửa file rồi chọn lại, hoặc bỏ qua các dòng này và nhập phần còn lại.</div>
+              {badRows < prev.rows.length && <label className="flex items-center gap-2 font-semibold"><input type="checkbox" checked={skipBad} onChange={(e) => setSkipBad(e.target.checked)} /> Bỏ qua {badRows} dòng lỗi, nhập các dòng hợp lệ</label>}
+            </div>
+          )}
         </div>
       )}
       <div className="flex justify-end gap-2 border-t border-slate-100 pt-4">

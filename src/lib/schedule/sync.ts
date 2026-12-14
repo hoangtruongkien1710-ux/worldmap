@@ -4,6 +4,7 @@ import { planSessions } from "./generate";
 import { endWithCancels, sessionKey } from "./extend";
 import { findClashes } from "./clash";
 import { loadClashItems } from "./clash-db";
+import { cancelHolidaySessions, loadHolidays } from "./holidays";
 
 type Tx = PrismaClient | Prisma.TransactionClient;
 
@@ -36,6 +37,8 @@ export async function syncClassSessions(db: Tx, classId: string, range: { from: 
     })),
     skipDuplicates: true,
   });
+  // Buổi rơi vào ngày nghỉ lễ / Tết: tự cho nghỉ (lớp có số buổi cố định sẽ được lùi ngày kết thúc ở refitClassEnd).
+  await cancelHolidaySessions(db, classId, await loadHolidays(db), range);
   return res.count;
 }
 
@@ -47,10 +50,13 @@ export async function syncClassSessions(db: Tx, classId: string, range: { from: 
 export async function refitClassEnd(db: Tx, classId: string) {
   const cls = await db.class.findUniqueOrThrow({ where: { id: classId }, include: { schedules: true } });
   if (!cls.totalSessions) return null;
+  const holidays = await loadHolidays(db);
+  // Buổi theo lịch rơi vào ngày nghỉ lễ (chưa điểm danh) → cho nghỉ, để số buổi thực học luôn khớp ngày kết thúc.
+  await cancelHolidaySessions(db, classId, holidays);
   const off = await db.session.findMany({ where: { classId, source: "SCHEDULE", status: "CANCELLED" }, select: { date: true, startTime: true } });
   const rules = cls.schedules.map((s) => ({ weekday: s.weekday, startTime: s.startTime, endTime: s.endTime, validFrom: toDay(s.validFrom), validTo: s.validTo ? toDay(s.validTo) : null }));
   const start = toDay(cls.startDate);
-  let end = endWithCancels(rules, start, cls.totalSessions, new Set(off.map((s) => sessionKey(toDay(s.date), s.startTime))));
+  let end = endWithCancels(rules, start, cls.totalSessions, new Set(off.map((s) => sessionKey(toDay(s.date), s.startTime))), new Set(holidays.keys()));
   if (!end) return null;
   const old = cls.endDate ? toDay(cls.endDate) : null;
   if (old && end < old) {

@@ -12,6 +12,7 @@ import { LEAD_STATUS, SALE_OWN_SOURCE, type LeadStatusKey } from "@/lib/leads/co
 import { fmtDate, todayVN, toDate, toDay } from "@/lib/dates";
 import { weeklyOverlap, type WeeklyPlan } from "@/lib/schedule/clash";
 import { feeWarning } from "@/lib/leads/fee";
+import { matchPerson, type Person } from "@/lib/leads/dedupe";
 import type { ActionResult } from "@/components/ui/modal";
 import { audit, personName, day, int, opt, req, run, str, UserError } from "./util";
 
@@ -46,32 +47,35 @@ async function analyse(f: FormData) {
   for (const s of sheets) { const p = parseLeads(s.rows); if (p.rows.length || parsed.rows.length === 0) parsed = p; if (p.rows.length) break; }
   const [sales, leads, students] = await Promise.all([
     db.user.findMany({ where: { role: "SALE", active: true }, select: { id: true, fullName: true, shortName: true } }),
-    db.lead.findMany({ select: { code: true, studentPhone: true, parentPhone: true, assignedTo: { select: { fullName: true, shortName: true } } } }),
+    db.lead.findMany({ select: { code: true, studentName: true, birthDate: true, studentPhone: true, parentPhone: true, assignedTo: { select: { fullName: true, shortName: true } } } }),
     db.student.findMany({ select: { code: true, fullName: true, phone: true, parentPhone: true } }),
   ]);
   const saleBy = new Map<string, (typeof sales)[number]>();
   for (const s of sales) { saleBy.set(norm(s.fullName), s); if (s.shortName) saleBy.set(norm(s.shortName), s); }
-  const leadByPhone = new Map<string, (typeof leads)[number]>();
-  for (const l of leads) for (const p of [l.studentPhone, l.parentPhone]) if (p && !leadByPhone.has(p)) leadByPhone.set(p, l);
+  const leadByCode = new Map(leads.map((l) => [l.code, l]));
+  const known: Person[] = leads.map((l) => ({ ref: l.code, name: l.studentName, phones: [l.studentPhone, l.parentPhone].filter(Boolean) as string[], birth: l.birthDate ? toDay(l.birthDate) : null }));
+  const inFile: Person[] = [];
   const studentByPhone = new Map<string, (typeof students)[number]>();
   for (const s of students) for (const p of [s.phone, s.parentPhone]) if (p && !studentByPhone.has(p)) studentByPhone.set(p, s);
   const seqs = assignSeq(parsed.rows);
-  const seenPhone = new Map<string, number>();
   const rows = parsed.rows.map((r, i) => {
     const phones = [r.studentPhone, r.parentPhone].filter(Boolean) as string[];
+    // Trùng = cùng tên VÀ cùng SĐT (anh em chung SĐT phụ huynh vẫn nhập, kèm ghi chú).
+    const me = { name: r.studentName, phones, birth: r.birthDate };
+    const old = matchPerson(me, known);
+    const file = old.dup ? { dup: null, shared: null } : matchPerson(me, inFile);
     let dup: LeadPreviewRow["dup"] = null;
-    for (const p of phones) {
-      const l = leadByPhone.get(p);
-      if (l) { dup = { code: l.code, sale: l.assignedTo ? l.assignedTo.shortName ?? l.assignedTo.fullName : null }; break; }
-      const line = seenPhone.get(p);
-      if (line) { dup = { fileLine: line }; break; }
-    }
-    for (const p of phones) if (!seenPhone.has(p)) seenPhone.set(p, r.line);
+    if (old.dup) { const l = leadByCode.get(old.dup.ref)!; dup = { code: l.code, sale: l.assignedTo ? l.assignedTo.shortName ?? l.assignedTo.fullName : null }; }
+    else if (file.dup) dup = { fileLine: Number(file.dup.ref) };
+    const shared = old.shared ?? file.shared;
+    if (r.studentName) inFile.push({ ref: String(r.line), ...me });
     const st = phones.map((p) => studentByPhone.get(p)).find(Boolean);
     const sale = r.saleName ? saleBy.get(norm(r.saleName)) ?? null : null;
     const warnings = [...r.warnings];
+    const sharedNote = !dup && shared ? `Chung SĐT với ${/^\d+$/.test(shared.ref) ? `dòng ${shared.ref}` : shared.ref} (${shared.name}).` : null;
+    if (sharedNote) warnings.push(sharedNote);
     if (r.saleName && !sale) warnings.push(`Sale “${r.saleName}” chưa có tài khoản, để chưa phân công.`);
-    return { r: { ...r, warnings }, seq: seqs[i], sale, dup, oldStudent: st ? { code: st.code, name: st.fullName } : null };
+    return { r: { ...r, warnings }, seq: seqs[i], sale, dup, sharedNote, oldStudent: st ? { code: st.code, name: st.fullName } : null };
   });
   return { parsed, rows, file };
 }
@@ -103,15 +107,15 @@ export async function importLeads(_: ActionResult, f: FormData) {
     if (source.length > 80) throw new UserError("Nguồn data tối đa 80 ký tự.", "source");
     const a = await analyse(f);
     if (a.rows.length === 0) throw new UserError("File không có dòng học viên nào.", "file");
-    const bad = a.rows.find((x) => x.r.errors.length);
-    if (bad) throw new UserError(`Dòng ${bad.r.line}: ${bad.r.errors[0]} Sửa file rồi chọn lại.`, "file");
+    const bad = a.rows.filter((x) => x.r.errors.length);
+    if (bad.length && f.get("skipBad") !== "1") throw new UserError(`Dòng ${bad[0].r.line}: ${bad[0].r.errors[0]} Sửa file, hoặc tick “Bỏ qua dòng lỗi”.`, "file");
     const includeDup = f.get("includeDup") === "1";
-    const keep = a.rows.filter((x) => includeDup || !x.dup);
-    if (keep.length === 0) throw new UserError("Mọi dòng đều trùng với hồ sơ đã có. Tick “Vẫn nhập các dòng trùng” nếu muốn nhập.");
+    const keep = a.rows.filter((x) => !x.r.errors.length && (includeDup || !x.dup));
+    if (keep.length === 0) throw new UserError(bad.length ? "Không còn dòng hợp lệ nào để nhập." : "Mọi dòng đều trùng với hồ sơ đã có. Tick “Vẫn nhập các dòng trùng” nếu muốn nhập.");
     const codes = await nextLeadCode(keep.length);
     const today = todayVN();
     const batch = await db.$transaction(async (tx) => {
-      const b = await tx.leadImportBatch.create({ data: { source, fileName: a.file.name, importedById: user.id, rowCount: keep.length, skippedDup: a.rows.length - keep.length, note: opt(f, "note") } });
+      const b = await tx.leadImportBatch.create({ data: { source, fileName: a.file.name, importedById: user.id, rowCount: keep.length, skippedDup: a.rows.length - keep.length - bad.length, note: opt(f, "note") } });
       for (const [i, x] of keep.entries()) {
         const r = x.r;
         await tx.lead.create({
@@ -119,14 +123,16 @@ export async function importLeads(_: ActionResult, f: FormData) {
             code: codes[i], seq: x.seq, batchId: b.id, receivedAt: toDate(r.receivedAt ?? today), studentName: r.studentName, birthDate: r.birthDate ? toDate(r.birthDate) : null,
             gender: r.gender, address: r.address, school: r.school, studentPhone: r.studentPhone, parentName: r.parentName, parentRelation: r.parentRelation, parentPhone: r.parentPhone,
             interestText: r.interest, source: r.source ?? "Khác", assignedToId: x.sale?.id ?? null, assignedAt: x.sale ? new Date() : null, status: r.status ?? "NEW",
-            need: r.need, nextAction: r.nextAction, note: r.note, createdById: user.id,
+            need: r.need, nextAction: r.nextAction, note: [r.note, x.sharedNote].filter(Boolean).join(" ").slice(0, 1000) || null, createdById: user.id,
           },
         });
       }
       return b;
     });
     await audit(user.id, "import", "LeadImportBatch", batch.id, { source, file: a.file.name, rows: keep.length });
-    return `Đã nhập ${keep.length} hồ sơ vào đợt “${source}”${a.rows.length > keep.length ? ` (bỏ qua ${a.rows.length - keep.length} dòng trùng)` : ""}.`;
+    const dupSkipped = a.rows.length - keep.length - bad.length;
+    const skipped = [bad.length ? `${bad.length} dòng lỗi` : "", dupSkipped > 0 ? `${dupSkipped} dòng trùng` : ""].filter(Boolean).join(", ");
+    return `Đã nhập ${keep.length} hồ sơ vào đợt “${source}”${skipped ? ` (bỏ qua ${skipped})` : ""}.`;
   }, PATHS);
 }
 
@@ -201,6 +207,7 @@ export async function logContact(leadId: string, _: ActionResult, f: FormData) {
     if (content.length > 500) throw new UserError("Nội dung tối đa 500 ký tự.", "content");
     const next = str(f, "nextActionDate");
     if (next && !/^\d{4}-\d{2}-\d{2}$/.test(next)) throw new UserError("Ngày hẹn không hợp lệ.", "nextActionDate");
+    if (next && next < todayVN()) throw new UserError("Ngày hẹn làm tiếp không được ở quá khứ.", "nextActionDate");
     const status = str(f, "status");
     if (status && !isStatus(status)) throw new UserError("Trạng thái không hợp lệ.", "status");
     if (status === "REGISTERED" && lead.status !== "REGISTERED") throw new UserError("Muốn “Đã đăng ký” hãy dùng nút Chốt khóa.", "status");
@@ -310,10 +317,19 @@ export async function addOwnWaiting(_: ActionResult, f: FormData) {
       if (!(await db.user.findFirst({ where: { id: saleId, role: "SALE", active: true } }))) throw new UserError("Chọn sale hợp lệ.", "saleId");
     }
     const phones = [fields.studentPhone, fields.parentPhone].filter(Boolean) as string[];
-    if (f.get("force") !== "1") {
-      const ex = await db.lead.findFirst({ where: { OR: [{ studentPhone: { in: phones } }, { parentPhone: { in: phones } }] }, include: { assignedTo: true } });
-      if (ex) throw new UserError(`SĐT này đã có trong hồ sơ ${ex.code} (${ex.studentName}${ex.assignedTo ? `, sale ${ex.assignedTo.shortName ?? ex.assignedTo.fullName}` : ", chưa phân công"}). Nếu vẫn muốn thêm, tick “Vẫn thêm”.`, "parentPhone");
+    const same = await db.lead.findMany({ where: { OR: [{ studentPhone: { in: phones } }, { parentPhone: { in: phones } }] }, include: { assignedTo: true }, take: 20 });
+    // Cùng tên + cùng SĐT = đúng khách đó. Sale không được "Vẫn thêm" để lấy khách của sale khác:
+    // chỉ quản lý / admin chuyển khách (nút Giao lại – có lưu nhật ký).
+    const mine = (l: (typeof same)[number]) => l.assignedToId === saleId;
+    const twin = same.find((l) => matchPerson({ name: fields.studentName, phones, birth: null }, [{ ref: l.code, name: l.studentName, phones: [l.studentPhone, l.parentPhone].filter(Boolean) as string[], birth: null }]).dup);
+    if (twin && twin.assignedToId && !mine(twin) && !can(user.role, "lead.manage")) {
+      throw new UserError(`Khách này đã là hồ sơ ${twin.code} của sale ${twin.assignedTo?.shortName ?? twin.assignedTo?.fullName}. Nhờ quản lý chuyển hồ sơ sang bạn (Giao lại) thay vì tạo hồ sơ mới.`, "studentName");
     }
+    const ex = same[0];
+    if (ex && f.get("force") !== "1") {
+      throw new UserError(`SĐT này đã có trong hồ sơ ${ex.code} (${ex.studentName}${ex.assignedTo ? `, sale ${ex.assignedTo.shortName ?? ex.assignedTo.fullName}` : ", chưa phân công"}). Nếu là người khác (VD anh chị em dùng chung SĐT phụ huynh), tick “Vẫn thêm”.`, "parentPhone");
+    }
+    if (ex) fields.note = [fields.note, `Chung SĐT với ${ex.code} (${ex.studentName}).`].filter(Boolean).join(" ").slice(0, 1000);
     const [code] = await nextLeadCode(1);
     const lead = await db.lead.create({
       data: { code, seq: 0, receivedAt: toDate(todayVN()), ...fields, source: SALE_OWN_SOURCE, assignedToId: saleId, assignedAt: new Date(), status: "REGISTERED", createdById: user.id },

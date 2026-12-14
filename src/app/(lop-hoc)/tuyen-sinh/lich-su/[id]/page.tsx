@@ -13,11 +13,12 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
   const { id } = await params;
   const b = await db.leadImportBatch.findUnique({ where: { id } });
   if (!b) notFound();
-  const [max, sales, grouped, ranges] = await Promise.all([
+  const [max, sales, grouped, ranges, allSeq] = await Promise.all([
     db.lead.aggregate({ where: { batchId: id }, _max: { seq: true } }),
     db.user.findMany({ where: { role: "SALE", active: true }, orderBy: { shortName: "asc" }, select: { id: true, fullName: true, shortName: true } }),
     db.lead.groupBy({ by: ["assignedToId"], where: { batchId: id }, _count: true, _min: { seq: true }, _max: { seq: true } }),
     db.lead.findMany({ where: { batchId: id, assignedToId: { not: null } }, orderBy: { seq: "asc" }, select: { seq: true, assignedToId: true } }),
+    db.lead.findMany({ where: { batchId: id }, select: { seq: true } }),
   ]);
   const name = new Map(sales.map((s) => [s.id, s.shortName ?? s.fullName]));
   // Gộp các STT liền nhau của cùng một sale thành dải để hiển thị.
@@ -28,7 +29,7 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
     <>
       <PageHeader title={`Chia data: ${b.source}`} subtitle={`${b.rowCount} hồ sơ, STT 1–${max._max.seq ?? 0}. Chia theo dải số thứ tự, mỗi sale một dải.`} actions={<Link href="/tuyen-sinh/lich-su" className="btn">‹ Các đợt nhập</Link>} />
       <div className="grid gap-5 lg:grid-cols-[1fr_340px]">
-        <div className="card p-4"><SplitForm batchId={id} maxSeq={max._max.seq ?? 0} sales={sales.map((s) => ({ id: s.id, name: s.shortName ?? s.fullName }))} /></div>
+        <div className="card p-4"><SplitForm batchId={id} maxSeq={max._max.seq ?? 0} seqs={allSeq.map((x) => x.seq)} sales={sales.map((s) => ({ id: s.id, name: s.shortName ?? s.fullName }))} /></div>
         <div className="card p-4 text-sm">
           <h3 className="mb-2 font-bold">Đang chia như sau</h3>
           {runs.length === 0 && <p className="text-slate-500">Chưa chia dải nào.</p>}

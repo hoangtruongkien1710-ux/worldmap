@@ -101,6 +101,30 @@ const TEXT_TYPES = new Set(["text", "search", "tel", "email", "url"]);
 const DOUBLE_SPACE = / {2,}/;
 const DOUBLE_SPACE_MSG = "Không được gõ 2 dấu cách liền nhau.";
 
+const dmy = (v: string) => (/^\d{4}-\d{2}-\d{2}$/.test(v) ? v.split("-").reverse().join("/") : Number.isFinite(Number(v)) ? Number(v).toLocaleString("vi-VN") : v);
+
+/** Thông báo kiểm tra của trình duyệt bằng tiếng Việt (không phụ thuộc ngôn ngữ máy). */
+export function viValidity(el: HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement): string | null {
+  const v = el.validity;
+  if (v.valid || v.customError) return null;
+  if (v.valueMissing) return el instanceof HTMLSelectElement || (el instanceof HTMLInputElement && ["checkbox", "radio", "file"].includes(el.type)) ? "Vui lòng chọn mục này." : "Vui lòng nhập ô này.";
+  if (v.badInput) return el.type === "date" ? "Ngày không hợp lệ." : "Vui lòng nhập số.";
+  if (v.rangeUnderflow) return `Giá trị nhỏ nhất là ${dmy((el as HTMLInputElement).min)}.`;
+  if (v.rangeOverflow) return `Giá trị lớn nhất là ${dmy((el as HTMLInputElement).max)}.`;
+  if (v.stepMismatch) return "Giá trị không hợp lệ (sai bước nhảy).";
+  if (v.typeMismatch) return el.type === "email" ? "Email không hợp lệ." : "Giá trị không đúng dạng.";
+  if (v.tooShort) return `Cần ít nhất ${(el as HTMLInputElement).minLength} ký tự.`;
+  if (v.tooLong) return `Tối đa ${(el as HTMLInputElement).maxLength} ký tự.`;
+  if (v.patternMismatch) return el.title || "Giá trị không đúng định dạng.";
+  return null;
+}
+
+function viInvalid(e: React.FormEvent<HTMLFormElement>) {
+  const t = e.target as HTMLInputElement;
+  const msg = viValidity(t);
+  if (msg) { t.setCustomValidity(msg); t.setAttribute("data-vi-msg", ""); }
+}
+
 export function ActionForm({
   action, children, submitLabel = "Lưu", danger, className, keepOpen,
 }: { action: FormAction; children: React.ReactNode; submitLabel?: string; danger?: boolean; className?: string; keepOpen?: boolean }) {
@@ -148,6 +172,7 @@ export function ActionForm({
   // Sửa lại ô sai thì bỏ đánh dấu.
   const onInput = (e: React.FormEvent<HTMLFormElement>) => {
     const t = e.target as HTMLInputElement;
+    if (t.hasAttribute("data-vi-msg")) { t.setCustomValidity(""); t.removeAttribute("data-vi-msg"); }
     // Mọi ô chữ: không cho gõ 2 dấu cách liền nhau, báo ngay (ô tên/mật khẩu tự kiểm riêng).
     if ((t.tagName === "TEXTAREA" || (t.tagName === "INPUT" && TEXT_TYPES.has(t.type))) && !t.hasAttribute("data-own-check")) {
       const two = DOUBLE_SPACE.test(t.value);
@@ -160,7 +185,7 @@ export function ActionForm({
     }
   };
   return (
-    <form ref={form} onSubmit={submit} onInput={onInput} onChange={onInput} className={clsx("space-y-5", className)}>
+    <form ref={form} onSubmit={submit} onInput={onInput} onChange={onInput} onInvalidCapture={viInvalid} className={clsx("space-y-5", className)}>
       <FieldErrCtx.Provider value={{ field: bad, error: state.error }}>{children}</FieldErrCtx.Provider>
       {state.error && !(bad && inline) && (!state.field || bad) && <div className="rounded-xl bg-rose-50 px-3 py-2 text-sm text-rose-700">{state.error}</div>}
       {state.ok && state.message && <div className="rounded-xl bg-green-50 px-3 py-2 text-sm text-green-700">{state.message}</div>}

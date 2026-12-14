@@ -9,14 +9,14 @@ export const sessionKey = (date: string, startTime: string) => `${date} ${startT
  * cho nghỉ 1 buổi thì lớp tự kéo thêm 1 buổi sau buổi cuối để đủ số buổi.
  * Hàm thuần, không đụng database. Trả null nếu không có lịch.
  */
-export function endWithCancels(rules: ScheduleRule[], classStart: string, total: number, cancelled: Set<string>): string | null {
+export function endWithCancels(rules: ScheduleRule[], classStart: string, total: number, cancelled: Set<string>, holidays?: Set<string>): string | null {
   if (total <= 0 || rules.length === 0) return null;
   let n = 0;
   let from = classStart;
   for (let chunk = 0; chunk < 10; chunk++) {
     const to = addDays(from, 365);
     for (const p of planSessions(rules, { from, to }, classStart)) {
-      if (cancelled.has(sessionKey(p.date, p.startTime))) continue;
+      if (cancelled.has(sessionKey(p.date, p.startTime)) || holidays?.has(p.date)) continue; // ngày nghỉ lễ không tính buổi
       if (++n === total) return p.date;
     }
     from = addDays(to, 1);

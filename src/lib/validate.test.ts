@@ -6,6 +6,8 @@ describe("nameError", () => {
   it("chặn quá 40 ký tự", () => expect(nameError("a".repeat(41))).toMatch(/40/));
   it("nhận đúng 40 ký tự", () => expect(nameError("a".repeat(40))).toBeNull());
   it("chặn 2 dấu cách liền nhau", () => expect(nameError("Nguyễn  An")).toMatch(/2 dấu cách/));
+  it("chặn emoji, số", () => { expect(nameError("Bé Na 🌸")).toMatch(/chữ cái/); expect(nameError("An 2")).toMatch(/chữ cái/); });
+  it("nhận tên có dấu chấm, gạch nối, nháy", () => { expect(nameError("Nguyễn Thị A.")).toBeNull(); expect(nameError("Jean-Paul O'Brien")).toBeNull(); });
 });
 
 describe("passwordError", () => {

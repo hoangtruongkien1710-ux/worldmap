@@ -1,4 +1,4 @@
-import { BookOpen, Presentation, Building2, DoorOpen, Landmark, Pencil, Plus, Tags, Trash2 } from "lucide-react";
+import { BookOpen, CalendarOff, Presentation, Building2, DoorOpen, Landmark, Pencil, Plus, Tags, Trash2 } from "lucide-react";
 import { ActionForm, ConfirmButton, Field, Grid, ModalButton, RowMenu } from "@/components/ui/modal";
 import { deleteCatalog, saveCatalog, saveSettings } from "@/lib/actions/admin";
 import { PageHeader } from "@/components/layout/app-shell";
@@ -7,7 +7,8 @@ import { guardPage } from "@/lib/auth/session";
 import { ClassFields } from "@/components/classes/forms";
 import { CourseFields } from "@/components/classes/course-fields";
 import { loadClassOptions } from "@/lib/classes/options";
-import { createClass, deleteClass, updateClass } from "@/lib/actions/classes";
+import { createClass, deleteClass, saveHolidays, updateClass } from "@/lib/actions/classes";
+import { DEFAULT_HOLIDAYS_TEXT, loadHolidayText, parseHolidays } from "@/lib/schedule/holidays";
 import { createCourse, deleteCourse, updateCourse } from "@/lib/actions/courses";
 import { getSettings } from "@/lib/settings";
 import { fmtDate } from "@/lib/dates";
@@ -18,7 +19,7 @@ export const dynamic = "force-dynamic";
 
 export default async function Page() {
   await guardPage("settings.manage");
-  const [s, branches, rooms, programs, courses, classes, options] = await Promise.all([
+  const [s, branches, rooms, programs, courses, classes, options, holidayText] = await Promise.all([
     getSettings(),
     db.branch.findMany(),
     db.room.findMany({ include: { _count: { select: { classes: { where: { status: "OPEN" } } } } }, orderBy: { name: "asc" } }),
@@ -26,7 +27,9 @@ export default async function Page() {
     db.course.findMany({ where: { active: true }, orderBy: [{ program: { order: "asc" } }, { order: "asc" }], include: { _count: { select: { classes: true } } } }),
     db.class.findMany({ where: { status: "OPEN" }, orderBy: [{ course: { code: "asc" } }, { startDate: "asc" }], include: { course: { select: { name: true } }, schedules: { where: { validTo: null }, orderBy: { weekday: "asc" }, select: { weekday: true, startTime: true, endTime: true } }, _count: { select: { enrollments: { where: { status: "ACTIVE" } } } } } }),
     loadClassOptions(),
+    loadHolidayText(db),
   ]);
+  const holidays = parseHolidays(holidayText).days;
   const v = (k: string) => String(s[k] ?? "");
   const qr = v("bank.bin") && v("bank.accountNo")
     ? `https://img.vietqr.io/image/${v("bank.bin")}-${v("bank.accountNo")}-compact2.png?amount=3715000&addInfo=${encodeURIComponent("HV0001 HSK1")}&accountName=${encodeURIComponent(v("bank.accountName"))}`
@@ -64,6 +67,24 @@ export default async function Page() {
           <div className="mt-3 border-t border-slate-100 pt-3 text-xs text-slate-500">
             Cơ sở: {branches.map((b) => `${b.name} (${b.code})`).join(", ")}
           </div>
+        </Card>
+
+        <Card icon={<CalendarOff size={18} />} title="Ngày nghỉ lễ / Tết" tone="text-rose-600 bg-rose-50" action={
+          <ModalButton label="Sửa" icon={<Pencil size={15} />} title="Ngày nghỉ lễ / Tết" size="lg">
+            <ActionForm action={saveHolidays} submitLabel="Lưu và áp dụng">
+              <Field label="Mỗi dòng một đợt nghỉ" hint={'"dd/MM/yyyy Tên" hoặc "dd/MM/yyyy-dd/MM/yyyy Tên". Lưu xong, mọi lớp đang mở tự cho nghỉ buổi rơi vào ngày nghỉ (buổi đã điểm danh giữ nguyên) và lùi ngày kết thúc cho đủ số buổi.'}>
+                <textarea name="holidays" defaultValue={holidayText} rows={8} maxLength={2000} className="input font-mono text-sm" />
+              </Field>
+              {holidayText === DEFAULT_HOLIDAYS_TEXT && <p className="text-xs text-amber-600">Đang dùng lịch mặc định 2027 (ngày âm lịch và ngày nghỉ bù là dự kiến). Kiểm tra theo thông báo chính thức rồi bấm Lưu để áp dụng.</p>}
+            </ActionForm>
+          </ModalButton>
+        }>
+          {holidays.length === 0 ? <p className="text-sm text-slate-500">Chưa có ngày nghỉ.</p> : (
+            <ul className="space-y-1 text-sm">
+              {holidayText.split(/\r?\n/).filter((l) => l.trim()).map((l) => <li key={l} className="flex gap-2"><span className="font-mono text-slate-500">{l.trim().split(/\s+/)[0]}</span><span>{l.trim().split(/\s+/).slice(1).join(" ")}</span></li>)}
+            </ul>
+          )}
+          <p className="mt-2 text-xs text-slate-500">{holidays.length} ngày nghỉ. Buổi học rơi vào các ngày này được cho nghỉ và lớp tự lùi ngày kết thúc.</p>
         </Card>
 
         <Card icon={<Landmark size={18} />} title="Tài khoản nhận học phí (VietQR)" tone="text-emerald-600 bg-emerald-50" action={

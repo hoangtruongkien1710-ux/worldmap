@@ -5,6 +5,7 @@ import { db } from "@/lib/db";
 import { requirePermission } from "@/lib/auth/session";
 import { planSessions, type ScheduleRule } from "@/lib/schedule/generate";
 import { refitClassEnd, syncClassSessions } from "@/lib/schedule/sync";
+import { cancelHolidaySessions, HOLIDAY_KEY, HOLIDAY_REASON, parseHolidays } from "@/lib/schedule/holidays";
 import { addDays, todayVN, toDate, toDay, WEEKDAY_LONG } from "@/lib/dates";
 import type { ActionResult } from "@/components/ui/modal";
 import { nextClassCode } from "@/lib/codes";
@@ -115,8 +116,11 @@ export async function createClass(_: ActionResult, f: FormData) {
       },
     });
     const n = await syncClassSessions(db, cls.id, { from: data.startDate, to: endDate ?? addDays(today, 90) });
+    // Có buổi rơi vào ngày nghỉ lễ: lùi ngày kết thúc cho đủ số buổi.
+    const fit = await refitClassEnd(db, cls.id);
+    const end = fit?.end ?? endDate;
     await audit(user.id, "create", "Class", cls.id, { code });
-    return `Đã tạo lớp mã ${cls.code} (${cls.name}), sinh ${n} buổi học${endDate ? `, kết thúc ${endDate.split("-").reverse().join("/")}` : ""}.`;
+    return `Đã tạo lớp mã ${cls.code} (${cls.name}), sinh ${n} buổi học${end ? `, kết thúc ${end.split("-").reverse().join("/")}` : ""}${end && endDate && end !== endDate ? " (đã lùi vì có ngày nghỉ lễ)" : ""}.`;
   }, ["/lop-hoc", "/lich-hoc", "/"]);
 }
 
@@ -192,4 +196,31 @@ export async function deleteClass(classId: string, _: ActionResult) {
   }, ["/lop-hoc", "/lich-hoc", "/"]);
   if (r.ok) redirect("/lop-hoc");
   return r;
+}
+
+/** Lưu lịch nghỉ lễ / Tết rồi áp dụng cho mọi lớp đang mở: cho nghỉ buổi rơi vào ngày nghỉ, lùi ngày kết thúc cho đủ số buổi. */
+export async function saveHolidays(_: ActionResult, f: FormData) {
+  return run(async () => {
+    const user = await requirePermission("settings.manage");
+    const text = str(f, "holidays").trim();
+    const { days, errors } = parseHolidays(text);
+    if (errors.length) throw new UserError(errors.slice(0, 3).join(" "), "holidays");
+    const holidays = new Map(days.map((h) => [h.date, h.name]));
+    await db.setting.upsert({ where: { key: HOLIDAY_KEY }, update: { value: text }, create: { key: HOLIDAY_KEY, value: text } });
+    const classes = await db.class.findMany({ where: { status: "OPEN" }, select: { id: true } });
+    let off = 0, back = 0, moved = 0;
+    for (const c of classes) {
+      await db.$transaction(async (tx) => {
+        // Ngày bỏ khỏi lịch nghỉ: khôi phục buổi đã tự cho nghỉ vì lễ.
+        const old = await tx.session.findMany({ where: { classId: c.id, status: "CANCELLED", cancelReason: { startsWith: `${HOLIDAY_REASON}:` } }, select: { id: true, date: true } });
+        const restore = old.filter((s) => !holidays.has(toDay(s.date))).map((s) => s.id);
+        if (restore.length) back += (await tx.session.updateMany({ where: { id: { in: restore } }, data: { status: "SCHEDULED", cancelReason: null } })).count;
+        off += await cancelHolidaySessions(tx, c.id, holidays);
+        const fit = await refitClassEnd(tx, c.id);
+        if (fit && fit.end !== fit.old) moved++;
+      }, { timeout: 30_000 });
+    }
+    await audit(user.id, "update", "Setting", HOLIDAY_KEY, { days: days.length, off, back, moved });
+    return `Đã lưu ${days.length} ngày nghỉ. Cho nghỉ ${off} buổi, khôi phục ${back} buổi, ${moved} lớp đổi ngày kết thúc.`;
+  }, ["/cai-dat", "/lop-hoc", "/lich-hoc", "/"]);
 }

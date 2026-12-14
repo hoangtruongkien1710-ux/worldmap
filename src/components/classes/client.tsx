@@ -24,7 +24,9 @@ export function PayMethod({ accounts }: { accounts: { id: string; name: string; 
   const cash = accounts.filter((a) => a.kind === "CASH");
   const bank = accounts.filter((a) => a.kind === "BANK");
   const [method, setMethod] = useState<"TRANSFER" | "CASH">("TRANSFER");
-  const list = method === "CASH" ? cash : bank;
+  // Tài khoản có chữ "thu" / "học phí" trong tên lên đầu (VD "Vietcombank – TK thu học phí"), tránh chọn nhầm TK chi.
+  const score = (n: string) => (/học phí|hoc phi/i.test(n) ? 2 : /\bthu\b/i.test(n) ? 1 : 0);
+  const list = [...(method === "CASH" ? cash : bank)].sort((a, b) => score(b.name) - score(a.name));
   return (
     <div className="grid gap-3 sm:grid-cols-2">
       <div>
