@@ -102,8 +102,10 @@ export async function importPayroll(_: ActionResult, f: FormData) {
         });
       }
     });
-    await audit(user.id, a.existing ? "reimport" : "import", "PayrollPeriod", a.month, { file: a.file.name, rows: a.rows.length });
-    return `Đã nhập bảng lương tháng ${a.month.slice(5)}/${a.month.slice(0, 4)} (${a.rows.length} nhân sự).`;
+    const fresh = a.rows.filter((x) => !x.found);
+    await audit(user.id, a.existing ? "reimport" : "import", "PayrollPeriod", a.month, { file: a.file.name, rows: a.rows.length, newEmployees: fresh.map((x) => `${x.newCode} ${x.r.name}`) });
+    if (fresh.length) await audit(user.id, "create-from-payroll", "Employee", a.month, { employees: fresh.map((x) => `${x.newCode} ${x.r.name}`) });
+    return `Đã nhập bảng lương tháng ${a.month.slice(5)}/${a.month.slice(0, 4)} (${a.rows.length} nhân sự${fresh.length ? `, tạo mới ${fresh.length} hồ sơ nhân sự: ${fresh.map((x) => x.newCode).join(", ")}` : ""}).`;
   }, PATHS);
 }
 

@@ -31,6 +31,7 @@ export function PayrollImportForm() {
     if (r.ok) { router.refresh(); close(); } else setErr(r.error ?? "Không nhập được.");
   });
 
+  const newRows = prev?.ok ? prev.rows.filter((r) => r.newCode) : [];
   const blocked = !!prev && prev.ok && (prev.blocking > 0 || prev.rows.length === 0 || prev.existing === "LOCKED" || prev.existing === "PAID");
   return (
     <div className="space-y-4">
@@ -54,6 +55,11 @@ export function PayrollImportForm() {
             <b>{prev.fileName}</b> · tháng <b>{prev.month.slice(5)}/{prev.month.slice(0, 4)}</b> · {prev.rows.length} nhân sự
             {prev.rows.some((r) => r.newCode) && <span className="badge bg-sky-50 text-sky-700">{prev.rows.filter((r) => r.newCode).length} nhân sự mới</span>}
           </div>
+          {newRows.length > 0 && (
+            <div className="space-y-2 rounded-xl bg-sky-50 px-3 py-2 text-sm text-sky-800">
+              <div>Sẽ <b>tạo {newRows.length} nhân sự mới</b>: {newRows.map((r) => `${r.newCode} ${r.name}`).join(", ")}. Nếu là gõ sai tên người đã có, hãy sửa file (hoặc ghi mã nhân sự) rồi chọn lại.</div>
+            </div>
+          )}
           {prev.existing === "IMPORTED" && <div className="flex gap-2 rounded-xl bg-amber-50 px-3 py-2 text-sm text-amber-800"><AlertTriangle size={16} className="mt-0.5 shrink-0" />Tháng này đã có bảng lương chờ chốt. Nhập tiếp sẽ <b>thay toàn bộ</b> bảng cũ.</div>}
           {prev.existing === "LOCKED" && <div className="rounded-xl bg-rose-50 px-3 py-2 text-sm text-rose-700">Bảng lương tháng này đã chốt. Hãy “Hủy chốt” rồi nhập lại.</div>}
           {prev.existing === "PAID" && <div className="rounded-xl bg-rose-50 px-3 py-2 text-sm text-rose-700">Tháng này đã trả lương, không nhập lại được.</div>}
