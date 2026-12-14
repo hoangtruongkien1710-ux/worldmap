@@ -109,7 +109,11 @@ export async function saveSettings(group: "center" | "bank", _: ActionResult, f:
   return run(async () => {
     const me = await requirePermission("settings.manage");
     const ops = GROUPS[group].map((key) => {
-      const value = str(f, key);
+      let value = str(f, key);
+      // Số tài khoản VietQR: bỏ dấu cách, viết hoa (TK định danh dạng chữ + số như MS01T…).
+      if (key === "bank.accountNo" || key === "bank.bin") value = value.replace(/\s+/g, "").toUpperCase();
+      if (key === "bank.accountNo" && value && !/^[A-Z0-9]{4,19}$/.test(value)) throw new UserError("Số tài khoản chỉ gồm chữ và số, 4–19 ký tự (theo chuẩn VietQR).", key);
+      if (key === "bank.bin" && value && !/^\d{6}$/.test(value)) throw new UserError("Mã BIN gồm 6 chữ số (VD Techcombank 970407).", key);
       return db.setting.upsert({ where: { key }, update: { value }, create: { key, value } });
     });
     if (group === "bank") {

@@ -95,7 +95,7 @@ export default async function Page() {
                 <Field label="Mã BIN" hint="VD: Vietcombank 970436"><input name="bank.bin" defaultValue={v("bank.bin")} inputMode="numeric" className="input" /></Field>
               </Grid>
               <Grid>
-                <Field label="Số tài khoản"><input name="bank.accountNo" defaultValue={v("bank.accountNo")} inputMode="numeric" className="input" /></Field>
+                <Field label="Số tài khoản"><input name="bank.accountNo" defaultValue={v("bank.accountNo")} className="input uppercase" autoCapitalize="characters" /></Field>
                 <Field label="Chủ tài khoản"><input name="bank.accountName" defaultValue={v("bank.accountName")} className="input uppercase" /></Field>
               </Grid>
               <label className="flex items-center gap-2 text-sm"><input type="checkbox" name="bank.qrEnabled" defaultChecked={!!s["bank.qrEnabled"]} className="h-4 w-4" /> In mã QR trên phiếu thu</label>
