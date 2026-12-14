@@ -10,6 +10,13 @@ Dữ liệu mẫu (thư mục `qa/`):
 
 Mức độ: **Cao** = sai tiền/sổ sách hoặc lộ quyền · **TB** = sai nghiệp vụ, người dùng dễ nhầm · **Thấp** = giao diện, câu chữ.
 
+## Kế toán (tóm tắt riêng)
+
+- **Đã thử:** phiếu thu/chi (0đ, số rất lớn, vượt quỹ, ngày tương lai/2020), sửa và hủy chứng từ (bút toán đảo, số dư về đúng), chuyển tiền quỹ ↔ ngân hàng, hóa đơn mua hàng NCC (hạn trả sai, trả thiếu, trả thừa, bấm đúp), nhập bảng lương từ Excel (file đúng, thiếu cột, trùng người, lương âm, ngày công 40, người lạ) → chốt → trả lương (thiếu quỹ bị chặn), kiểm quỹ (báo thiếu 100k), 6 báo cáo, 4 file Excel, thu học phí ra đúng PT/BC và bút toán, kế toán không vào được Tuyển sinh / Người dùng / Cài đặt, 390px.
+- **Sổ sách:** 0 bút toán lệch Nợ/Có; số dư từng quỹ và TK ngân hàng theo chứng từ khớp với sổ cái.
+- **Lỗi đã sửa:** STT 1, 2, 9, 10, 11, 14 (cùng 3, 4 ở phần thu học phí).
+- **Chờ quyết:** STT 15 (số dư đầu kỳ chưa vào sổ cái), 16 (ứng lương treo TK 334), 17 (thu lùi ngày, khóa sổ), 18 (thời điểm ghi doanh thu), 24 (tự tạo nhân sự khi nhập lương), 33 (TK nhận học phí mặc định).
+
 ## Đã sửa (có test, build lại và thử lại trên app thử)
 
 | STT | Vai trò | Bước tái hiện | Mong đợi | Thực tế (trước khi sửa) | Mức |
