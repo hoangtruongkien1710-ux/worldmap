@@ -52,3 +52,4 @@
 - 14/12/2026: Nhận file Excel an toàn: kiểm chữ ký PK, chặn macro/file thực thi bên trong, chống zip bomb (giới hạn giải nén), tối đa 20.000 dòng; chỉ đọc phần bảng tính, không lưu file (+7 test).
 - 14/12/2026: Triển khai VPS: prisma/khoi-tao.ts (DB sạch: cơ sở, hệ thống TK, khoản mục, admin đầu tiên tự đặt mật khẩu); scripts/saoluu-db.sh (hằng ngày, kiểm bản dump, giữ 14 ngày + 8 tuần) và scripts/khoiphuc-db.sh; capnhat.sh đọc PM2_NAME/BACKUP_DIR từ .env.
 - 14/12/2026: khoi-tao: câu hỏi hiện rõ khi gõ tay (trước bị che thành "> "); thêm --hien để mật khẩu hiện khi gõ.
+- 14/12/2026: VPS chạy thật: ~/worldmap-edu, pm2 worldmap-edu nghe 127.0.0.1:3305, nginx + HTTPS https://quantri.worldmap.edu.vn, DB 127.0.0.1:5442, sao lưu 2:15 hằng ngày.

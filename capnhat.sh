@@ -12,7 +12,7 @@ DRY=0
 cd "$(dirname "$0")"
 [ -f .env ] || { echo "Thiếu file .env (chép từ .env.example rồi điền)."; exit 1; }
 env_get() { grep -E "^$1=" .env | tail -1 | cut -d= -f2- | tr -d '"' || true; }
-APP_PORT=$(env_get APP_PORT); APP_PORT=${APP_PORT:-3300}
+APP_PORT=$(env_get APP_PORT); APP_PORT=${APP_PORT:-3305}
 APP_NAME=$(env_get PM2_NAME); APP_NAME=${APP_NAME:-worldmap-edu}
 BACKUP_DIR=$(env_get BACKUP_DIR); BACKUP_DIR=${BACKUP_DIR:-$HOME/worldmap-edu-backups}; BACKUP_DIR=${BACKUP_DIR/#\~/$HOME}
 [ "$(env_get SEED_DEMO)" = "true" ] && echo "Cảnh báo: .env đang để SEED_DEMO=true (VPS dùng thật nên để false)."
@@ -58,7 +58,7 @@ run "rm -rf .next-old && { [ -d .next ] && mv .next .next-old || true; } && mv .
 
 step "6/7 Khởi động lại bằng pm2 (cổng $APP_PORT)"
 if pm2 describe "$APP_NAME" >/dev/null 2>&1; then run pm2 restart "$APP_NAME" --update-env
-else run "pm2 start npm --name $APP_NAME -- start -- -p $APP_PORT -H 0.0.0.0 && pm2 save"; fi
+else run "pm2 start npm --name $APP_NAME -- start -- -p $APP_PORT -H 127.0.0.1 && pm2 save"; fi
 
 step "7/7 Kiểm tra app trả lời"
 [ $DRY = 1 ] && { echo "   [thử] curl http://127.0.0.1:$APP_PORT/dang-nhap"; echo; echo "Xong (chạy thử, chưa đổi gì)."; exit 0; }

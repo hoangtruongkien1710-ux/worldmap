@@ -19,8 +19,8 @@ Trả lời người dùng bằng **tiếng Việt**, ngắn gọn. Kế hoạch
 |---|---|---|
 | App (Docker) | 3005 | – |
 | App (`npm run dev`) | 3006 | – |
-| App (pm2) | – | 3300 |
-| Database (`DB_PORT`, chỉ 127.0.0.1) | 5441 | 5441 |
+| App (pm2 `worldmap-edu`, chỉ 127.0.0.1; nginx → https://quantri.worldmap.edu.vn) | – | 3305 |
+| Database (`DB_PORT`, chỉ 127.0.0.1) | 5441 | 5442 |
 Không tắt tiến trình đang giữ cổng của app khác.
 
 ## Chạy / test
@@ -34,7 +34,7 @@ Không tắt tiến trình đang giữ cổng của app khác.
 1. Sửa và kiểm tra ở máy tính.
 2. AI **commit ở máy, không tự push**; ghi 1 dòng vào `NHATKY.md`.
 3. Chủ dự án tự `git push origin main`.
-4. VPS: `cd ~/worldmap && ./capnhat.sh` (sao lưu DB → pull → npm ci → migrate → build → pm2 restart → kiểm tra 200). Thử trước: `./capnhat.sh --dry-run`.
+4. VPS (`ssh worldmap-vps`, thư mục `~/worldmap-edu`; `~/worldmap` là website khác, không đụng): `cd ~/worldmap-edu && ./capnhat.sh` (sao lưu DB → pull → npm ci → migrate → build → pm2 restart → kiểm tra 200). Thử trước: `./capnhat.sh --dry-run`.
 - **Không sửa code trực tiếp trên VPS**; khác biệt giữa máy đặt trong `.env`.
 
 ## Bảo mật
