@@ -4,6 +4,7 @@ import { ActionForm, Field, Grid, ModalButton } from "@/components/ui/modal";
 import { placeWaitlist } from "@/lib/actions/leads";
 import { db } from "@/lib/db";
 import { todayVN } from "@/lib/dates";
+import { MoneyInput } from "@/components/ui/money-input";
 import { paidByEntry } from "@/lib/leads/board";
 
 export type PlaceClass = { id: string; code: string; courseId: string | null; maxStudents: number | null; enrolled: number };
@@ -59,6 +60,11 @@ function PlaceForm({ entries, classes, classId, checked }: { entries: PlaceEntry
             </label>
           ))}
         </div>
+      </div>
+      <div className="space-y-2 rounded-xl border border-slate-200 p-3">
+        <label className="flex items-start gap-2 text-sm text-slate-700"><input type="checkbox" name="prorata" value="1" className="mt-0.5 h-4 w-4 accent-brand-500" />
+          <span>Vào lớp giữa khóa: tính học phí theo buổi còn lại<span className="block text-xs text-slate-500">Gợi ý = học phí đã chốt × số buổi còn lại (từ ngày vào học) / tổng số buổi, làm tròn tới 1.000đ. Số đã thu không được vượt học phí mới.</span></span></label>
+        <Field label="Hoặc sửa tay học phí mới (khi xếp 1 học viên)" hint="Để trống để dùng gợi ý"><MoneyInput name="newFee" label="Học phí mới" placeholder="VD 2.229.000" /></Field>
       </div>
       <label className="flex items-center gap-2 text-sm text-slate-600"><input type="checkbox" name="confirmClash" className="h-4 w-4 accent-brand-500" />Vẫn xếp dù học viên trùng giờ với lớp khác đang học</label>
     </ActionForm>

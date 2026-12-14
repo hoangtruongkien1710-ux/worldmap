@@ -1,7 +1,8 @@
 "use server";
 
 import { ensureStudent } from "@/lib/leads/student";
-import { attachEntryToClass } from "@/lib/tuition/entry-payment";
+import { attachEntryToClass, reduceEntryFee } from "@/lib/tuition/entry-payment";
+import { proRataFee } from "@/lib/tuition/prorata";
 import { db } from "@/lib/db";
 import { requirePermission } from "@/lib/auth/session";
 import { can } from "@/lib/auth/permissions";
@@ -392,12 +393,23 @@ export async function placeWaitlist(_: ActionResult, f: FormData) {
     // Học viên đang học lớp khác trùng giờ: cảnh báo, tick "Vẫn xếp" thì cho qua.
     const clash = await studentTimeClashes(classId, entries.map((e) => e.leadId));
     if (clash.length && !f.get("confirmClash")) throw new UserError(`Trùng giờ: ${clash.join("; ")}. Nếu vẫn muốn xếp, tick ô "Vẫn xếp dù trùng giờ" rồi bấm lại.`, "confirmClash");
-    let created = 0;
+    // Vào lớp giữa khóa: tick "Tính học phí theo buổi còn lại" thì giảm học phí chốt theo tỷ lệ buổi còn lại.
+    // Người thu sửa tay học phí mới (chỉ khi xếp 1 học viên); để trống thì dùng gợi ý theo buổi còn lại.
+    const manualFee = int(f, "newFee");
+    if (manualFee !== null && entries.length !== 1) throw new UserError("Sửa tay học phí chỉ dùng khi xếp 1 học viên. Bỏ trống ô này để dùng học phí gợi ý.", "newFee");
+    if (manualFee !== null && manualFee > entries[0].fee) throw new UserError(`Học phí mới không được lớn hơn học phí đã chốt (${entries[0].fee.toLocaleString("vi-VN")}đ).`, "newFee");
+    const prorata = (f.get("prorata") === "1" && !!cls.totalSessions) || manualFee !== null;
+    const remaining = cls.totalSessions ? await db.session.count({ where: { classId, source: "SCHEDULE", status: "SCHEDULED", date: { gte: toDate(joinDate) } } }) : 0;
+    let created = 0, cutTotal = 0;
     await db.$transaction(async (tx) => {
       for (const e of entries) {
         const l = e.lead;
         const had = !!l.studentId;
         const studentId = await ensureStudent(tx, l);
+        if (prorata) {
+          const fee = manualFee ?? proRataFee(e.fee, remaining, cls.totalSessions!);
+          cutTotal += await reduceEntryFee(tx, e.id, fee, studentId, manualFee !== null ? `vào lớp ${cls.code} giữa khóa, học phí sửa tay ${fee.toLocaleString("vi-VN")}đ` : `vào lớp ${cls.code} giữa khóa, học ${remaining}/${cls.totalSessions} buổi`);
+        }
         if (!had && !(await tx.lead.findFirst({ where: { studentId, id: { not: l.id } } })) && !(await tx.enrollment.count({ where: { studentId } }))) created++;
         const ex = await tx.enrollment.findFirst({ where: { classId, studentId } });
         const enr = ex
@@ -407,7 +419,7 @@ export async function placeWaitlist(_: ActionResult, f: FormData) {
         await attachEntryToClass(tx, e.id, classId, cls.name, studentId);
       }
     });
-    await audit(user.id, "place", "Class", classId, { entries: entries.map((e) => e.id) });
-    return `Đã xếp ${entries.length} học viên vào lớp ${cls.code}${created ? ` (tạo mới ${created} hồ sơ học viên)` : ""}.`;
+    await audit(user.id, "place", "Class", classId, { entries: entries.map((e) => e.id), ...(prorata ? { remaining, total: cls.totalSessions, cutTotal } : {}) });
+    return `Đã xếp ${entries.length} học viên vào lớp ${cls.code}${created ? ` (tạo mới ${created} hồ sơ học viên)` : ""}${cutTotal ? `. Giảm học phí ${manualFee !== null ? "(sửa tay)" : `theo buổi còn lại (${remaining}/${cls.totalSessions} buổi)`}: tổng ${cutTotal.toLocaleString("vi-VN")}đ` : ""}.`;
   }, PATHS);
 }

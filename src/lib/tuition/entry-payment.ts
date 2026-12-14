@@ -11,7 +11,7 @@ type Tx = PrismaClient | Prisma.TransactionClient;
 
 /** Lỗi nghiệp vụ khi thu tiền; action chuyển thành thông báo cho người dùng. */
 export class PayError extends Error {
-  constructor(message: string, public field?: string) { super(message); }
+  constructor(message: string, public field?: string) { super(message); this.name = "PayError"; }
 }
 
 /** Thu học phí theo lượt chốt khóa ở Tuyển sinh (chưa cần xếp lớp). Tự tạo hồ sơ học viên, ghi nhận phải thu một lần theo học phí đã chốt rồi lưu từng lần thu. */
@@ -76,4 +76,31 @@ export async function attachEntryToClass(tx: Tx, entryId: string, classId: strin
       });
     }
   }
+}
+
+/**
+ * Giảm học phí đã chốt của một lượt chốt khóa xuống `newFee` (VD vào lớp giữa khóa, tính theo buổi còn lại).
+ * Đã ghi nhận phải thu (đã thu lần đầu) thì ghi bút toán giảm: Nợ 3387 (hoặc 5113 nếu đã vào lớp) / Có 131.
+ * Trả về số tiền giảm (0 nếu không đổi). Chặn nếu số đã thu lớn hơn học phí mới.
+ */
+export async function reduceEntryFee(tx: Tx, entryId: string, newFee: number, studentId: string, reason: string, day: string = todayVN()) {
+  const e = await tx.waitlistEntry.findUniqueOrThrow({ where: { id: entryId } });
+  const cut = e.fee - newFee;
+  if (cut <= 0) return 0;
+  const paid = (await tx.payment.aggregate({ where: { entryId, voidedAt: null }, _sum: { amount: true } }))._sum.amount ?? 0;
+  if (paid > newFee) throw new PayError(`Đã thu ${paid.toLocaleString("vi-VN")}đ, lớn hơn học phí theo buổi còn lại ${newFee.toLocaleString("vi-VN")}đ. Hoàn tiền thừa trước, hoặc bỏ tick tính theo buổi còn lại.`);
+  await tx.waitlistEntry.update({ where: { id: entryId }, data: { fee: newFee } });
+  for (const v of await tx.invoice.findMany({ where: { studentId } })) {
+    const items = (v.lockedDetail ?? []) as InvoiceItem[];
+    const it = items.find((x) => x.entryId === entryId);
+    if (!it) continue;
+    const next = items.map((x) => (x.entryId === entryId ? { ...x, discount: x.discount + cut, amount: x.amount - cut, note: [x.note, reason].filter(Boolean).join("; ") } : x));
+    await tx.invoice.update({ where: { id: v.id }, data: { lockedAmount: (v.lockedAmount ?? 0) - cut, lockedDetail: next as never } });
+    await postEntry(tx, {
+      date: toDate(day), voucherType: "HP", voucherNo: await nextEntryNo(tx, "HP", day),
+      description: `Giảm học phí: ${reason}`, sourceType: "Invoice", sourceId: v.id,
+      lines: [{ accountCode: it.deferred ? "3387" : "5113", debit: cut, studentId }, { accountCode: "131", credit: cut, studentId }],
+    });
+  }
+  return cut;
 }

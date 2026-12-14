@@ -44,3 +44,4 @@
 - 14/12/2026: Lịch nghỉ lễ/Tết (Cài đặt, mặc định 2027, Tết Đinh Mùi mùng 1 = 06/02/2027): buổi rơi vào ngày nghỉ tự cho nghỉ, lớp tự lùi ngày kết thúc; nhập data: trùng = cùng tên + cùng SĐT (anh em chung SĐT vẫn nhập, ghi chú), không SĐT thì so tên + ngày sinh, bỏ qua dòng lỗi; tên chặn emoji/số; sale không lấy được khách của sale khác; ngày hẹn không ở quá khứ; chia data đếm theo hồ sơ thật; nút Nhập Excel ở trang đợt nhập; thông báo kiểm tra ô bằng tiếng Việt; TK nhận học phí mặc định là TK thu học phí.
 - 14/12/2026: Ô tiền gõ số âm: giữ dấu trừ, báo lỗi và chặn lưu (trước đây tự bỏ dấu).
 - 14/12/2026: Nhập bảng lương: người chưa có hồ sơ vẫn tự tạo nhân sự, bản xem trước ghi rõ "Sẽ tạo N nhân sự mới", có nhật ký.
+- 14/12/2026: Xếp lớp giữa khóa: tick tính học phí theo buổi còn lại (học phí × buổi còn lại / tổng buổi, tròn nghìn) hoặc sửa tay; bút toán giảm Nợ 3387/5113 – Có 131.
