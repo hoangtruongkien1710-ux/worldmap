@@ -51,3 +51,4 @@
 - 14/12/2026: Cài đặt VietQR: ô Số tài khoản nhận cả chữ (TK định danh Techcombank dạng MS01T…), tự bỏ dấu cách/viết hoa; kiểm BIN 6 số, số TK 4–19 ký tự chữ-số.
 - 14/12/2026: Nhận file Excel an toàn: kiểm chữ ký PK, chặn macro/file thực thi bên trong, chống zip bomb (giới hạn giải nén), tối đa 20.000 dòng; chỉ đọc phần bảng tính, không lưu file (+7 test).
 - 14/12/2026: Triển khai VPS: prisma/khoi-tao.ts (DB sạch: cơ sở, hệ thống TK, khoản mục, admin đầu tiên tự đặt mật khẩu); scripts/saoluu-db.sh (hằng ngày, kiểm bản dump, giữ 14 ngày + 8 tuần) và scripts/khoiphuc-db.sh; capnhat.sh đọc PM2_NAME/BACKUP_DIR từ .env.
+- 14/12/2026: khoi-tao: câu hỏi hiện rõ khi gõ tay (trước bị che thành "> "); thêm --hien để mật khẩu hiện khi gõ.
