@@ -1,8 +1,9 @@
 "use server";
 
 import { db } from "@/lib/db";
-import { requirePermission } from "@/lib/auth/session";
-import { fmtDate, todayVN, toDate } from "@/lib/dates";
+import { requirePermission, requireUser } from "@/lib/auth/session";
+import { can } from "@/lib/auth/permissions";
+import { fmtDate, todayVN, toDate, toDay } from "@/lib/dates";
 import { refitClassEnd } from "@/lib/schedule/sync";
 import { loadClashItems } from "@/lib/schedule/clash-db";
 import { findClashes } from "@/lib/schedule/clash";
@@ -69,10 +70,18 @@ export async function setAttendanceOne(sessionId: string, studentId: string, sta
 
 export async function cancelSession(sessionId: string, _: ActionResult, f: FormData) {
   return run(async () => {
-    const user = await requirePermission("class.manage");
-    const reason = req(f, "cancelReason", "lý do nghỉ");
-    if (reason.length > 200) throw new UserError(`Lý do nghỉ tối đa 200 ký tự (đang có ${reason.length}).`, "cancelReason");
-    const was = await db.session.findUniqueOrThrow({ where: { id: sessionId }, select: { status: true, classId: true } });
+    // Quản lý/admin cho nghỉ mọi buổi; giáo viên tự cho nghỉ buổi CHƯA diễn ra của lớp mình dạy (không cần duyệt).
+    const user = await requireUser();
+    const was = await db.session.findUniqueOrThrow({ where: { id: sessionId }, select: { status: true, classId: true, date: true, class: { select: { teacherId: true, code: true } } } });
+    const byTeacher = !can(user.role, "class.manage");
+    if (byTeacher) {
+      if (user.role !== "TEACHER" || was.class.teacherId !== user.id) throw new UserError("Bạn chỉ cho nghỉ được buổi của lớp mình dạy.");
+      if (was.date < toDate(todayVN())) throw new UserError("Buổi này đã diễn ra, nhờ quản lý xử lý nếu cần.");
+    }
+    const reason0 = req(f, "cancelReason", "lý do nghỉ");
+    const reason = byTeacher && !reason0.startsWith("GV báo nghỉ") ? `GV báo nghỉ: ${reason0}`.slice(0, 200) : reason0;
+    if (reason0.length > 200) throw new UserError(`Lý do nghỉ tối đa 200 ký tự (đang có ${reason0.length}).`, "cancelReason");
+    if (byTeacher && was.status === "CANCELLED") throw new UserError("Buổi này đã cho nghỉ. Nhờ quản lý nếu cần sửa lý do.");
     if (was.status === "CANCELLED") {
       await db.session.update({ where: { id: sessionId }, data: { cancelReason: reason } });
       await audit(user.id, "cancel-reason", "Session", sessionId, { reason });
@@ -85,7 +94,7 @@ export async function cancelSession(sessionId: string, _: ActionResult, f: FormD
       await tx.session.update({ where: { id: sessionId }, data: { status: "CANCELLED", cancelReason: reason } });
       return refitClassEnd(tx, was.classId);
     });
-    await audit(user.id, "cancel", "Session", sessionId, { reason, endDate: fit?.end });
+    await audit(user.id, byTeacher ? "teacher-cancel" : "cancel", "Session", sessionId, { reason, class: was.class.code, date: toDay(was.date), endDate: fit?.end });
     const warn = fit?.clashes.length ? ` CẢNH BÁO: buổi tự thêm bị trùng – ${fit.clashes.join("; ")}. Hãy đổi giờ hoặc phòng.` : "";
     return `Đã cho nghỉ buổi học.${fit && fit.end !== fit.old ? ` Lớp tự thêm buổi để đủ số buổi, kết thúc ${fmtDate(fit.end)}.` : ""}${warn}`;
   }, PATHS);

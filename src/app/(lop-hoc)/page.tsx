@@ -46,11 +46,27 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
     db.class.count({ where: { status: "OPEN", ...classFilter } }),
   ]);
 
+  // Quản lý thấy các buổi giáo viên tự báo nghỉ (từ 7 ngày trước trở đi).
+  const teacherOff = user.role === "TEACHER" ? [] : await db.session.findMany({
+    where: { status: "CANCELLED", cancelReason: { startsWith: "GV báo nghỉ" }, date: { gte: toDate(addDays(today, -7)) } },
+    include: { class: { select: { code: true, name: true, endDate: true, teacher: { select: { fullName: true } } } } },
+    orderBy: { date: "asc" }, take: 20,
+  });
   const held = todaySessions.filter((s) => s.status === "SCHEDULED");
   const marked = held.filter((s) => s._count.attendance > 0).length;
 
   return (
     <>
+      {teacherOff.length > 0 && (
+        <div className="mb-4 rounded-xl bg-amber-50 px-4 py-3 text-sm text-amber-900">
+          <div className="mb-1 flex items-center gap-2 font-semibold"><CircleAlert size={16} />Giáo viên tự báo nghỉ ({teacherOff.length} buổi)</div>
+          <ul className="space-y-0.5">
+            {teacherOff.map((s) => (
+              <li key={s.id}><a href={`/lop-hoc/${s.class.code}?tab=diem-danh&thang=${s.date.toISOString().slice(0, 7)}`} className="font-semibold hover:underline">{s.class.code}</a> · {fmtDate(s.date)} {s.startTime} · {s.class.teacher?.fullName ?? "—"} · {s.cancelReason?.replace(/^GV báo nghỉ:\s*/, "")}{s.class.endDate ? ` · lớp kết thúc ${fmtDate(s.class.endDate)}` : ""}</li>
+            ))}
+          </ul>
+        </div>
+      )}
       {loi === "khong-co-quyen" && (
         <div className="mb-4 rounded-xl bg-amber-50 px-4 py-3 text-sm text-amber-800">
           Tài khoản của bạn không có quyền vào khu vực Kế toán.

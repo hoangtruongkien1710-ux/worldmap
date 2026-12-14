@@ -77,6 +77,8 @@ export async function AttendanceTab({ cls, month: m, canTake, manage }: {
                   const d = toDay(s.date);
                   const off = s.status === "CANCELLED";
                   const canOpen = canTake && !off && d <= today;
+                  // Giáo viên (trang này chỉ mở được lớp mình dạy) tự báo nghỉ buổi chưa diễn ra.
+                  const teacherOff = !manage && canTake && !off && d >= today;
                   const head = (
                     <span className={clsx("block leading-tight", d === today && "text-brand-600")}>
                       <span className="block font-medium text-slate-400">{WEEKDAY_SHORT[weekday(d)]}</span>
@@ -124,7 +126,7 @@ export async function AttendanceTab({ cls, month: m, canTake, manage }: {
                       ) : head}
                       {s.source !== "SCHEDULE" && <span className={clsx("mt-0.5 inline-block rounded px-1 text-[10px] font-semibold", s.source === "MAKEUP" ? "bg-violet-100 text-violet-700" : "bg-sky-100 text-sky-700")}>{s.source === "MAKEUP" ? "Bù" : "Thêm"}</span>}
                       {off && <span className="mt-0.5 inline-block rounded bg-slate-100 px-1 text-[10px] font-semibold text-slate-500" title={s.cancelReason ?? ""}>Nghỉ</span>}
-                      {(manage || canOpen) && (
+                      {(manage || canOpen || teacherOff) && (
                         <div className="mt-0.5">
                           <RowMenu>
                             {canOpen && (
@@ -142,6 +144,11 @@ export async function AttendanceTab({ cls, month: m, canTake, manage }: {
                             ) : (
                               <ModalButton variant="danger-menu" label="Cho nghỉ buổi này" icon={<Ban size={15} />} title={`Cho nghỉ ${fmtDate(d)}`} subtitle={`${cls.name} · ${s.startTime}–${s.endTime}`} size="sm">
                                 <CancelSessionForm sessionId={s.id} hasAttendance={s.attendance.length > 0} />
+                              </ModalButton>
+                            )}
+                            {teacherOff && (
+                              <ModalButton variant="danger-menu" label="Báo nghỉ buổi này" icon={<Ban size={15} />} title={`Báo nghỉ ${fmtDate(d)}`} subtitle={`${cls.name} · ${s.startTime}–${s.endTime}. Lớp tự thêm buổi cuối để đủ số buổi; quản lý sẽ thấy trên trang chủ.`} size="sm">
+                                <CancelSessionForm sessionId={s.id} hasAttendance={false} />
                               </ModalButton>
                             )}
                             {manage && s.source !== "SCHEDULE" && <ConfirmButton label="Xóa buổi này" icon={<Trash2 size={15} />} title="Xóa buổi học?" message="Chỉ xóa được buổi học bù / buổi thêm chưa điểm danh." action={deleteSession.bind(null, s.id)} />}

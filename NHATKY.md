@@ -45,3 +45,4 @@
 - 14/12/2026: Ô tiền gõ số âm: giữ dấu trừ, báo lỗi và chặn lưu (trước đây tự bỏ dấu).
 - 14/12/2026: Nhập bảng lương: người chưa có hồ sơ vẫn tự tạo nhân sự, bản xem trước ghi rõ "Sẽ tạo N nhân sự mới", có nhật ký.
 - 14/12/2026: Xếp lớp giữa khóa: tick tính học phí theo buổi còn lại (học phí × buổi còn lại / tổng buổi, tròn nghìn) hoặc sửa tay; bút toán giảm Nợ 3387/5113 – Có 131.
+- 14/12/2026: Giáo viên tự báo nghỉ buổi chưa diễn ra của lớp mình (kiểm quyền ở server, nhật ký teacher-cancel, lớp tự lùi ngày kết thúc); trang chủ quản lý hiện danh sách buổi GV báo nghỉ.
