@@ -13,3 +13,6 @@ uploads/
 coverage/
 *service-account*.json
 google-key.json
+
+# Tài liệu hướng dẫn (PDF/HTML/sơ đồ) chỉ giữ ở máy
+docs/
