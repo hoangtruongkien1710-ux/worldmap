@@ -1,14 +1,13 @@
 import { readFile } from "node:fs/promises";
 import path from "node:path";
-import { auth } from "@/auth";
+import { currentUser } from "@/lib/auth/session";
 import { can } from "@/lib/auth/permissions";
 import { db } from "@/lib/db";
 import { UPLOAD_DIR } from "@/lib/uploads";
 
 /** Mở / tải tài liệu khóa học (chỉ người đã đăng nhập và được xem lớp). */
 export async function GET(_: Request, { params }: { params: Promise<{ id: string }> }) {
-  const session = await auth();
-  if (!can(session?.user?.role, "class.view")) return new Response("Không có quyền", { status: 403 });
+  if (!can((await currentUser())?.role, "class.view")) return new Response("Không có quyền", { status: 403 });
   const { id } = await params;
   const m = await db.courseMaterial.findUnique({ where: { id } });
   if (!m) return new Response("Không tìm thấy tài liệu", { status: 404 });

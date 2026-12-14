@@ -54,6 +54,7 @@ export async function recordPayment(tx: Tx, i: {
   const dup = await tx.payment.findUnique({ where: { idempotencyKey: i.idempotencyKey } });
   if (dup) return dup; // bấm 2 lần không bị thu trùng
   if (!(i.amount > 0)) throw new UserError("Số tiền thu phải lớn hơn 0.");
+  if (i.day > todayVN()) throw new UserError("Ngày thu không được sau hôm nay.", "paidAt");
   const { invoice, enrollment } = await ensureInvoice(tx, i.enrollmentId, i.actorId);
   const payment = await tx.payment.create({
     data: {

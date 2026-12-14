@@ -73,12 +73,13 @@ export function parsePayroll(sheetRows: ReadCell[][]): ParsedPayroll {
     const errors: string[] = [], rowWarn: string[] = [];
     const name = String(at(r, "name") ?? "").trim().replace(/\s+/g, " ");
     if (!name) errors.push("Thiếu họ tên.");
+    const LABEL: Record<string, string> = { salaryNorm: "Định mức lương", baseSalary: "Lương chính", overtimePay: "Lương tăng ca", holidayPay: "Lương ngày lễ", allowance: "Phụ cấp", bonus: "Thưởng", insurance: "BHXH", pit: "Thuế TNCN", advance: "Ứng lương" };
     const money = (k: string, required = false) => {
       const n = num(at(r, k));
-      if (n !== null && Number.isNaN(n)) { errors.push(`Cột “${k}” không phải số.`); return 0; }
+      if (n !== null && Number.isNaN(n)) { errors.push(`Cột “${LABEL[k] ?? k}” không phải số.`); return 0; }
       if (n === null) { if (required) errors.push("Thiếu số liệu bắt buộc."); return 0; }
-      if (n < 0) errors.push(`Số âm ở cột “${k}”.`);
-      if (!Number.isInteger(n)) { rowWarn.push(`Làm tròn ${n} ở cột “${k}”.`); return Math.round(n); }
+      if (n < 0) errors.push(`Số âm ở cột “${LABEL[k] ?? k}”.`);
+      if (!Number.isInteger(n)) { rowWarn.push(`Làm tròn ${n} ở cột “${LABEL[k] ?? k}”.`); return Math.round(n); }
       return n;
     };
     const p: ParsedRow = {

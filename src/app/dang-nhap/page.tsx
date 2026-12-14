@@ -1,12 +1,12 @@
 import { redirect } from "next/navigation";
-import { auth } from "@/auth";
+import { currentUser } from "@/lib/auth/session";
 import { LoginForm } from "./login-form";
 
 export const metadata = { title: "Đăng nhập" };
 
 export default async function LoginPage() {
-  const session = await auth();
-  if (session?.user) redirect("/");
+  // Tài khoản bị khóa giữa chừng: vẫn còn cookie nhưng không coi là đã đăng nhập (tránh vòng lặp chuyển trang).
+  if (await currentUser()) redirect("/");
   return (
     <main className="flex min-h-screen items-center justify-center bg-gradient-to-br from-brand-50 via-white to-acc-50 p-4">
       <div className="card w-full max-w-sm p-8">

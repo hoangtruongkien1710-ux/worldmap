@@ -1,4 +1,4 @@
-import { auth } from "@/auth";
+import { currentUser } from "@/lib/auth/session";
 import { can } from "@/lib/auth/permissions";
 import { fmtDate, todayVN, toDay } from "@/lib/dates";
 import { VOUCHER_LABEL, type BookRow } from "@/components/accounting/ui";
@@ -11,8 +11,7 @@ import type { SortState } from "@/lib/sort";
 
 /** Chặn truy cập xuất file khi không có quyền (giống màn hình tương ứng). */
 export async function canExport(perm: "accounting.view" | "payroll.view") {
-  const session = await auth();
-  return can(session?.user?.role, perm);
+  return can((await currentUser())?.role, perm);
 }
 
 export const queryOf = (req: Request) => Object.fromEntries(new URL(req.url).searchParams) as Record<string, string | undefined>;

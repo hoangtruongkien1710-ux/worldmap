@@ -16,10 +16,17 @@ const InModalCtx = createContext(false);
 const FieldErrCtx = createContext<{ field?: string; error?: string }>({});
 
 /** Gửi form bằng JS để React không tự xóa các ô đã nhập khi máy chủ báo lỗi. */
-export function useKeepValuesSubmit(dispatch: (fd: FormData) => void) {
+export function useKeepValuesSubmit(dispatch: (fd: FormData) => void, pending?: boolean, result?: unknown) {
   const [, start] = useTransition();
+  // Chặn bấm 2 lần liền (double-click) gửi 2 lần trước khi nút kịp chuyển "Đang lưu…".
+  const busy = useRef(false);
+  useEffect(() => { if (!pending) busy.current = false; }, [pending, result]);
   return (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
+    if (pending !== undefined) {
+      if (busy.current) return;
+      busy.current = true;
+    }
     const fd = new FormData(e.currentTarget, (e.nativeEvent as SubmitEvent).submitter);
     start(() => dispatch(fd));
   };
@@ -98,7 +105,7 @@ export function ActionForm({
   action, children, submitLabel = "Lưu", danger, className, keepOpen,
 }: { action: FormAction; children: React.ReactNode; submitLabel?: string; danger?: boolean; className?: string; keepOpen?: boolean }) {
   const [state, run, pending] = useActionState(action, { ok: false });
-  const submit = useKeepValuesSubmit(run);
+  const submit = useKeepValuesSubmit(run, pending, state);
   const close = useCloseModal();
   const inModal = useContext(InModalCtx);
   const router = useRouter();

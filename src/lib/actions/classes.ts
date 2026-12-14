@@ -183,6 +183,8 @@ export async function deleteClass(classId: string, _: ActionResult) {
     ]);
     if (att || pays) throw new UserError("Lớp đã có điểm danh hoặc đã thu học phí nên không xóa được. Hãy dùng “Kết thúc lớp”.");
     await db.$transaction([
+      // Học viên chốt từ Tuyển sinh đã xếp vào lớp này quay lại danh sách chờ (không mồ côi "Lớp ·").
+      db.waitlistEntry.updateMany({ where: { classId, status: "PLACED" }, data: { status: "WAITING", classId: null, enrollmentId: null, placedAt: null, placedById: null } }),
       db.enrollment.deleteMany({ where: { classId } }),
       db.class.delete({ where: { id: classId } }),
     ]);

@@ -1,10 +1,9 @@
-import { auth } from "@/auth";
+import { currentUser } from "@/lib/auth/session";
 import { can, type Action } from "@/lib/auth/permissions";
 import type { Sheet } from "@/lib/xlsx";
 
 export async function canLead(perm: Action) {
-  const s = await auth();
-  return can(s?.user?.role, perm);
+  return can((await currentUser())?.role, perm);
 }
 
 export const LEAD_HEAD = ["STT", "Ngày đăng ký", "Họ tên học sinh", "Ngày sinh", "Giới tính", "Trường đang học", "Địa chỉ", "SĐT học sinh", "Họ tên phụ huynh", "Quan hệ", "SĐT phụ huynh", "Khóa học quan tâm", "Nguồn đăng ký", "Sale phụ trách"];

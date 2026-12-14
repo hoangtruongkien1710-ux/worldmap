@@ -3,7 +3,7 @@
 import { redirect } from "next/navigation";
 import { db } from "@/lib/db";
 import { requirePermission } from "@/lib/auth/session";
-import { todayVN, toDate } from "@/lib/dates";
+import { fmtDate, todayVN, toDate, toDay } from "@/lib/dates";
 import type { ActionResult } from "@/components/ui/modal";
 import { audit, personName, day, int, opt, req, run, str, UserError } from "./util";
 
@@ -53,10 +53,13 @@ export async function updateEnrollment(enrollmentId: string, _: ActionResult, f:
     const status = str(f, "status") === "LEFT" ? "LEFT" : "ACTIVE";
     const pct = int(f, "percentDiscount") ?? 0;
     if (pct < 0 || pct > 100) throw new UserError("Ưu đãi phải từ 0 đến 100%.", "percentDiscount");
+    const joinDate = day(f, "joinDate", "ngày vào học");
+    const { class: cls } = await db.enrollment.findUniqueOrThrow({ where: { id: enrollmentId }, select: { class: { select: { code: true, endDate: true } } } });
+    if (cls.endDate && joinDate > toDay(cls.endDate)) throw new UserError(`Ngày vào học ${fmtDate(joinDate)} sau ngày kết thúc lớp ${cls.code} (${fmtDate(cls.endDate)}).`, "joinDate");
     await db.enrollment.update({
       where: { id: enrollmentId },
       data: {
-        joinDate: toDate(day(f, "joinDate", "ngày vào học")),
+        joinDate: toDate(joinDate),
         percentDiscount: pct,
         status,
         leaveDate: status === "LEFT" ? toDate(str(f, "leaveDate") || todayVN()) : null,
@@ -87,7 +90,10 @@ export async function removeEnrollment(enrollmentId: string, _: ActionResult) {
       db.payment.count({ where: { classId: e.classId, invoice: { studentId: e.studentId }, voidedAt: null } }),
     ]);
     if (att || pay) throw new UserError("Học viên đã có điểm danh hoặc đã đóng tiền ở lớp này. Hãy dùng “Cho nghỉ”.");
-    await db.enrollment.delete({ where: { id: enrollmentId } });
+    await db.$transaction([
+      db.waitlistEntry.updateMany({ where: { enrollmentId, status: "PLACED" }, data: { status: "WAITING", classId: null, enrollmentId: null, placedAt: null, placedById: null } }),
+      db.enrollment.delete({ where: { id: enrollmentId } }),
+    ]);
     await audit(user.id, "delete", "Enrollment", enrollmentId);
   }, PATHS);
 }

@@ -118,8 +118,8 @@ async function DailyCash({ day, today, post }: { day: string; today: string; pos
         <form action="/ke-toan/bao-cao" className="print:hidden"><input type="hidden" name="bc" value="thu-chi" /><input type="date" name="ngay" defaultValue={day} max={today} className="input" /></form>
       </div>
       <div className="mb-6 grid grid-cols-1 gap-4 sm:grid-cols-3">
-        <StatCard tone="emerald" icon={<ArrowDownRight size={20} />} label="Tổng thu trong ngày" value={money(t((r) => r.totalIn))} hint={`${vouchers.filter((v) => v.in).length} chứng từ thu`} />
-        <StatCard tone="rose" icon={<ArrowUpRight size={20} />} label="Tổng chi trong ngày" value={money(t((r) => r.totalOut))} hint={`${vouchers.filter((v) => v.out).length} chứng từ chi`} />
+        <StatCard tone="emerald" icon={<ArrowDownRight size={20} />} label="Tổng thu trong ngày" value={money(vouchers.reduce((s, v) => s + v.in, 0))} hint={`${vouchers.filter((v) => v.in).length} chứng từ thu · không tính chuyển tiền nội bộ`} />
+        <StatCard tone="rose" icon={<ArrowUpRight size={20} />} label="Tổng chi trong ngày" value={money(vouchers.reduce((s, v) => s + v.out, 0))} hint={`${vouchers.filter((v) => v.out).length} chứng từ chi · không tính chuyển tiền nội bộ`} />
         <StatCard tone="sky" icon={<Wallet size={20} />} label="Tồn cuối ngày (mọi quỹ)" value={money(t((r) => r.closing))} hint={`Đầu ngày ${money(t((r) => r.opening))}`} />
       </div>
       <Section title="Theo từng quỹ và tài khoản" sub="Tồn đầu ngày + thu − chi = tồn cuối ngày. Quỹ tiền mặt so với số đếm thực tế khi kiểm quỹ.">

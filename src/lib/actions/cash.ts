@@ -2,7 +2,7 @@
 
 import { db } from "@/lib/db";
 import { requirePermission } from "@/lib/auth/session";
-import { createCashTxn, voidCashTxn } from "@/lib/accounting/cash-service";
+import { assertEnoughCash, createCashTxn, voidCashTxn } from "@/lib/accounting/cash-service";
 import { nextCashCode } from "@/lib/accounting/vouchers";
 import { postEntry } from "@/lib/accounting/posting";
 import { todayVN, toDate, toDay } from "@/lib/dates";
@@ -47,6 +47,7 @@ export async function createTransfer(fromId: string, _: ActionResult, f: FormDat
     const d = day(f, "date", "ngày chứng từ");
     const description = req(f, "description", "diễn giải");
     const code = await db.$transaction(async (tx) => {
+      await assertEnoughCash(tx, fromId, d, amount);
       const [from, to] = await Promise.all([tx.cashAccount.findUniqueOrThrow({ where: { id: fromId } }), tx.cashAccount.findUniqueOrThrow({ where: { id: toId } })]);
       const code = await nextCashCode(tx, "CT", d);
       const txn = await tx.cashTxn.create({ data: { code, type: "TRANSFER", date: toDate(d), accountId: from.id, toAccountId: to.id, amount, description } });
@@ -68,7 +69,12 @@ export async function voidVoucher(txnId: string, _: ActionResult) {
     const t = await db.cashTxn.findUniqueOrThrow({ where: { id: txnId } });
     if (t.paymentId) throw new UserError("Phiếu này sinh từ thu học phí. Hãy hủy lần thu ở tab Học phí của lớp.");
     if (t.payrollPeriodId) throw new UserError("Phiếu trả lương hãy hủy ở màn Tiền lương.");
-    await db.$transaction((tx) => voidCashTxn(tx, txnId, todayVN()));
+    await db.$transaction(async (tx) => {
+      await voidCashTxn(tx, txnId, todayVN());
+      // Hủy phiếu thu / chuyển tiền đến: tài khoản nhận mất khoản đó, không được để âm (tiền đã chi tiếp).
+      const gained = t.type === "IN" ? t.accountId : t.type === "TRANSFER" ? t.toAccountId : null;
+      if (gained) await assertEnoughCash(tx, gained, toDay(t.date), 0);
+    });
     await audit(user.id, "void", "CashTxn", txnId, { code: t.code });
     return `Đã hủy ${t.code}.`;
   }, PATHS);
@@ -112,6 +118,9 @@ export async function updateVoucher(txnId: string, _: ActionResult, f: FormData)
         lines = t.type === "IN" ? [cash, other] : [other, cash];
       }
       await tx.cashTxn.update({ where: { id: t.id }, data: { ...data, amount, description, date: toDate(d) } });
+      // Sửa số tiền / ngày không được làm âm quỹ (tính từ ngày sớm hơn giữa ngày cũ và ngày mới).
+      const from = [d, toDay(t.date)].sort()[0];
+      await assertEnoughCash(tx, t.accountId, from, 0);
       await tx.journalLine.deleteMany({ where: { entryId: entry.id } });
       await tx.journalEntry.update({
         where: { id: entry.id },

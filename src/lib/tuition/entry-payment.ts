@@ -21,6 +21,7 @@ export async function recordEntryPayment(tx: Tx, i: {
   const dup = await tx.payment.findUnique({ where: { idempotencyKey: i.idempotencyKey } });
   if (dup) return dup;
   if (!(i.amount > 0)) throw new PayError("Số tiền thu phải lớn hơn 0.");
+  if (i.day > todayVN()) throw new PayError("Ngày thu không được sau hôm nay.", "paidAt");
   const e = await tx.waitlistEntry.findUniqueOrThrow({ where: { id: i.entryId }, include: { lead: true, course: true, class: true } });
   if (e.status === "CANCELLED") throw new PayError("Hồ sơ này đã hủy chốt khóa.");
   const paid = (await tx.payment.aggregate({ where: { entryId: e.id, voidedAt: null }, _sum: { amount: true } }))._sum.amount ?? 0;

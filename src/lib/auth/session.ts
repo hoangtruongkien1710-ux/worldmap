@@ -1,12 +1,25 @@
 import { redirect } from "next/navigation";
 import { auth } from "@/auth";
-import { can, type Action } from "./permissions";
+import { db } from "@/lib/db";
+import { can, type Action, type Role } from "./permissions";
+
+/**
+ * Người dùng hiện tại, đọc lại trạng thái + vai trò từ database mỗi lần
+ * (phiên đăng nhập JWT giữ 12 giờ: khóa tài khoản / đổi vai trò phải có hiệu lực ngay). Bị khóa → null.
+ */
+export async function currentUser() {
+  const session = await auth();
+  if (!session?.user?.id) return null;
+  const u = await db.user.findUnique({ where: { id: session.user.id }, select: { active: true, role: true, fullName: true } });
+  if (!u?.active) return null;
+  return { ...session.user, role: u.role as Role, fullName: u.fullName };
+}
 
 /** Lấy người dùng hiện tại, bắt buộc đăng nhập (dùng trong Server Component / Server Action). */
 export async function requireUser() {
-  const session = await auth();
-  if (!session?.user) redirect("/dang-nhap");
-  return session.user;
+  const user = await currentUser();
+  if (!user) redirect("/dang-nhap");
+  return user;
 }
 
 /** Bắt buộc có quyền; nếu không thì ném lỗi (Server Action) – luôn kiểm tra ở server. */

@@ -43,13 +43,14 @@ export function CourseFields({ courses }: { courses: CourseOpt[] }) {
   return (
     <>
       <Grid>
-        <Field label="Khóa học chốt"><select name="courseId" required value={id} onChange={(e) => setId(e.target.value)} className="input"><option value="" disabled>— chọn khóa —</option>{courses.map((c) => <option key={c.id} value={c.id}>{c.code} · {c.name}</option>)}</select></Field>
+        <Field label="Khóa học chốt"><select name="courseId" required value={id} onChange={(e) => setId(e.target.value)} className="input"><option value="" disabled>— chọn khóa —</option>{courses.map((c) => <option key={c.id} value={c.id}>{c.code === c.name ? c.name : `${c.code} · ${c.name}`}</option>)}</select></Field>
         <Field label="Học phí chốt (đ)" hint="Tự điền theo giá khóa, sửa nếu có ưu đãi"><MoneyInput key={id} name="fee" defaultValue={price} required label="Học phí" /></Field>
       </Grid>
       <Grid>
         <Field label="Giờ học mong muốn"><input name="preferredTime" placeholder="VD: tối 2-4-6" className="input" /></Field>
         <Field label="Ghi chú cho admin xếp lớp"><input name="note" className="input" /></Field>
       </Grid>
+      <label className="flex items-center gap-2 text-sm text-slate-600"><input type="checkbox" name="confirmFee" className="h-4 w-4 accent-brand-500" />Học phí đúng (khi 0đ hoặc cao bất thường so với giá khóa)</label>
     </>
   );
 }

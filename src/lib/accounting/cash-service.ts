@@ -1,7 +1,8 @@
 import type { Prisma, PrismaClient } from "@prisma/client";
 import { postEntry, type EntryLine } from "./posting";
 import { cashVoucherType, nextCashCode } from "./vouchers";
-import { toDate } from "../dates";
+import { toDate, toDay } from "../dates";
+import { lowestBalanceAfter } from "./cash";
 
 type Tx = PrismaClient | Prisma.TransactionClient;
 
@@ -22,9 +23,26 @@ export type CashTxnInput = {
   other: EntryLine;
 };
 
+/** Chi vượt số dư quỹ / tài khoản ngân hàng: hiện nguyên văn cho người dùng. */
+export class CashShortError extends Error {
+  name = "CashShortError";
+}
+
+/** Chặn chi khi tài khoản tiền không đủ số dư (tại ngày chứng từ và các ngày sau, tránh chi lùi ngày làm âm quỹ). */
+export async function assertEnoughCash(tx: Tx, accountId: string, day: string, amount: number) {
+  const account = await tx.cashAccount.findUniqueOrThrow({ where: { id: accountId } });
+  const rows = await tx.cashTxn.findMany({ where: { voidedAt: null, OR: [{ accountId }, { toAccountId: accountId }] }, select: { type: true, amount: true, accountId: true, toAccountId: true, date: true } });
+  const low = lowestBalanceAfter(account.openingBalance, rows.map((r) => ({ ...r, day: toDay(r.date) })), accountId, day, amount);
+  if (low < 0) {
+    const what = amount > 0 ? `chi ${amount.toLocaleString("vi-VN")}đ` : "thay đổi này";
+    throw new CashShortError(`${account.name} không đủ tiền: ${what} sẽ làm số dư âm ${(-low).toLocaleString("vi-VN")}đ. Kiểm tra lại số tiền, ngày chứng từ hoặc chọn tài khoản khác.`);
+  }
+}
+
 /** Lập phiếu thu/chi (hoặc báo có/báo nợ) và tự ghi bút toán kép. */
 export async function createCashTxn(tx: Tx, i: CashTxnInput) {
   if (!(i.amount > 0)) throw new Error("Số tiền phải lớn hơn 0.");
+  if (i.type === "OUT") await assertEnoughCash(tx, i.accountId, i.day, i.amount);
   const account = await tx.cashAccount.findUniqueOrThrow({ where: { id: i.accountId } });
   const vType = cashVoucherType(i.type, account.kind);
   const code = await nextCashCode(tx, vType, i.day);

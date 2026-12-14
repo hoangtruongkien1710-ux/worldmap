@@ -1,4 +1,3 @@
-import Link from "next/link";
 import { redirect } from "next/navigation";
 import { CalendarClock, CheckCircle2, CircleAlert, MapPin, Presentation, User, Users } from "lucide-react";
 import { PageHeader } from "@/components/layout/app-shell";
@@ -129,9 +128,6 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
               ))}
             </ul>
           )}
-          <p className="mt-6 text-xs text-slate-400">
-            Công nợ học phí và hoạt động gần đây sẽ hiện ở đây từ giai đoạn 4. <Link href="/huong-dan" className="underline">Xem lộ trình</Link>
-          </p>
         </section>
       </div>
     </>

@@ -9,8 +9,9 @@ import { readXlsx } from "@/lib/xlsx-read";
 import { norm } from "@/lib/accounting/payroll";
 import { assignSeq, checkRanges, normPhone, parseLeads, type ParsedLead } from "@/lib/leads/parse";
 import { LEAD_STATUS, SALE_OWN_SOURCE, type LeadStatusKey } from "@/lib/leads/constants";
-import { todayVN, toDate, toDay } from "@/lib/dates";
+import { fmtDate, todayVN, toDate, toDay } from "@/lib/dates";
 import { weeklyOverlap, type WeeklyPlan } from "@/lib/schedule/clash";
+import { feeWarning } from "@/lib/leads/fee";
 import type { ActionResult } from "@/components/ui/modal";
 import { audit, personName, day, int, opt, req, run, str, UserError } from "./util";
 
@@ -278,6 +279,8 @@ async function addWaitlist(leadId: string, saleId: string, f: FormData) {
   if (dup) throw new UserError(`Hồ sơ này đã chốt khóa ${course.name} rồi.`, "courseId");
   const fee = int(f, "fee") ?? course.listedPrice;
   if (fee < 0) throw new UserError("Học phí không được âm.", "fee");
+  const warn = feeWarning(fee, course.listedPrice);
+  if (warn && !f.get("confirmFee")) throw new UserError(`${warn} Nếu đúng, tick ô "Học phí đúng" rồi bấm lại.`, "confirmFee");
   await db.waitlistEntry.create({ data: { leadId, courseId, saleId, addedAt: toDate(todayVN()), preferredTime: opt(f, "preferredTime"), fee, note: opt(f, "note") } });
   await db.lead.update({ where: { id: leadId }, data: { status: "REGISTERED" } });
   return course.name;
@@ -326,6 +329,8 @@ export async function cancelWaitlist(entryId: string, _: ActionResult, f: FormDa
     const user = await requirePermission("lead.manage");
     const e = await db.waitlistEntry.findUniqueOrThrow({ where: { id: entryId } });
     if (e.status !== "WAITING") throw new UserError("Chỉ hủy được học viên đang chờ (chưa xếp lớp).");
+    const paid = (await db.payment.aggregate({ where: { entryId, voidedAt: null }, _sum: { amount: true } }))._sum.amount ?? 0;
+    if (paid > 0) throw new UserError(`Học viên đã đóng ${paid.toLocaleString("vi-VN")}đ cho khóa này. Hãy hủy các lần thu (hoặc làm phiếu chi hoàn tiền) trước khi hủy chốt.`);
     await db.waitlistEntry.update({ where: { id: entryId }, data: { status: "CANCELLED", cancelReason: req(f, "reason", "lý do hủy chờ") } });
     await db.lead.update({ where: { id: e.leadId }, data: { status: "POSTPONED" } });
     await audit(user.id, "cancel-wait", "WaitlistEntry", entryId);
@@ -364,6 +369,7 @@ export async function placeWaitlist(_: ActionResult, f: FormData) {
     const cls = await db.class.findUniqueOrThrow({ where: { id: classId }, include: { course: true, _count: { select: { enrollments: { where: { status: "ACTIVE" } } } } } });
     const entries = await db.waitlistEntry.findMany({ where: { id: { in: ids }, status: "WAITING" }, include: { lead: true, course: true } });
     if (entries.length === 0) throw new UserError("Các học viên đã chọn không còn ở danh sách chờ.");
+    if (cls.endDate && joinDate > toDay(cls.endDate)) throw new UserError(`Ngày vào học ${fmtDate(joinDate)} sau ngày kết thúc lớp ${cls.code} (${fmtDate(cls.endDate)}).`, "joinDate");
     const wrong = entries.find((e) => cls.courseId && e.courseId !== cls.courseId);
     if (wrong) throw new UserError(`Lớp ${cls.code} thuộc khóa ${cls.course?.name}, còn ${wrong.lead.studentName} chờ khóa ${wrong.course.name}.`, "classId");
     if (cls.maxStudents && cls._count.enrollments + entries.length > cls.maxStudents) throw new UserError(`Lớp ${cls.code} còn ${Math.max(0, cls.maxStudents - cls._count.enrollments)} chỗ (tối đa ${cls.maxStudents}), bạn chọn ${entries.length} học viên.`, "classId");

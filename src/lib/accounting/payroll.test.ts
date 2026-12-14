@@ -52,3 +52,10 @@ describe("đọc bảng lương Excel", () => {
     expect(parsePayroll([["a", "b"]]).warnings[0]).toMatch(/Họ tên/);
   });
 });
+
+describe("parsePayroll – thông báo lỗi dùng tên cột tiếng Việt", () => {
+  it("số âm ở Lương chính", () => {
+    const r = parsePayroll([["Bảng lương tháng 12/2026"], ["Họ tên", "Lương chính", "Thực lĩnh"], ["Hoàng Thị Mai", -500000, -500000]]);
+    expect(r.rows[0].errors.join(" ")).toContain("Số âm ở cột “Lương chính”");
+  });
+});
