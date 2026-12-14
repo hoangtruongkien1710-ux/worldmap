@@ -54,3 +54,4 @@
 - 14/12/2026: khoi-tao: câu hỏi hiện rõ khi gõ tay (trước bị che thành "> "); thêm --hien để mật khẩu hiện khi gõ.
 - 14/12/2026: VPS chạy thật: ~/worldmap-edu, pm2 worldmap-edu nghe 127.0.0.1:3305, nginx + HTTPS https://quantri.worldmap.edu.vn, DB 127.0.0.1:5442, sao lưu 2:15 hằng ngày.
 - 14/12/2026: scripts/keo-saoluu-ve-may.ps1: kéo bản sao lưu VPS về máy (../sao-luu-vps, giữ 30 bản), Task Scheduler chạy 9:00 hằng ngày.
+- 14/12/2026: qa/tao-mau-import.py: file mẫu dữ liệu ảo để nhập thử (80 học sinh sạch + file lỗi; bảng lương 12 người sạch + file lỗi + thiếu cột), có sheet Hướng dẫn; ra ../mau-import.
