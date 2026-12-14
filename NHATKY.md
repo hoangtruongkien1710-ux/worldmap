@@ -49,3 +49,4 @@
 - 14/12/2026: Viết docs/Huong-dan-su-dung-WorldMap.pdf (23 trang, Times New Roman, có mục Các trường hợp đã kiểm thử) và sơ đồ luồng dữ liệu chi tiết từ lúc import (docs/So-do-luong-du-lieu-tu-import.pdf A3, thêm vào HUONGDAN-LUONGDULIEU.html).
 - 14/12/2026: Sửa deploy Render lỗi ở migration giới hạn độ dài (dữ liệu cũ dài hơn giới hạn → P3018/P3009): thêm migration sao lưu vào wm_backup.truncated_values rồi cắt; entrypoint tự đánh dấu migration hỏng dở và chạy lại; unaccent không bắt buộc (tìm có dấu nếu thiếu). Bỏ docs/ khỏi git.
 - 14/12/2026: Cài đặt VietQR: ô Số tài khoản nhận cả chữ (TK định danh Techcombank dạng MS01T…), tự bỏ dấu cách/viết hoa; kiểm BIN 6 số, số TK 4–19 ký tự chữ-số.
+- 14/12/2026: Nhận file Excel an toàn: kiểm chữ ký PK, chặn macro/file thực thi bên trong, chống zip bomb (giới hạn giải nén), tối đa 20.000 dòng; chỉ đọc phần bảng tính, không lưu file (+7 test).
