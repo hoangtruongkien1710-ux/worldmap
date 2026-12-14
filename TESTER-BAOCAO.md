@@ -6,7 +6,7 @@ Dữ liệu mẫu (thư mục `qa/`):
 - `tao-mock-data.py` → `mock-data-dang-ky.xlsx` (31 dòng, có dòng bẫy: tên thừa dấu cách, SĐT thiếu 0 / +84 / sai, anh em chung SĐT PH, đăng ký trùng, thiếu tên, ngày 31/04 và 29/02/2011, tên 64 ký tự, tên có emoji, ghi chú `=HYPERLINK` và `<script>`, STT trùng/trống, dòng trống), `mock-data-dang-ky-sai-mau.xlsx` (thiếu cột tên), `mock-data-dang-ky-da-sua.xlsx`.
 - `tao-mock-luong.py` → bảng lương đúng, bảng lương lỗi (trùng người, người lạ, lương âm, ngày công 40), bảng thiếu cột.
 
-**Tổng: khoảng 120 tình huống thử, 33 lỗi/vấn đề: đã sửa 14, chờ anh/chị quyết 19.**
+**Tổng: khoảng 120 tình huống thử, 33 lỗi/vấn đề: đã sửa 14 + 15 việc chờ quyết (theo đề xuất), để lại 4 (STT 20, 24, 25, 32).**
 
 Mức độ: **Cao** = sai tiền/sổ sách hoặc lộ quyền · **TB** = sai nghiệp vụ, người dùng dễ nhầm · **Thấp** = giao diện, câu chữ.
 
@@ -15,12 +15,12 @@ Mức độ: **Cao** = sai tiền/sổ sách hoặc lộ quyền · **TB** = sai
 - **Đã thử:** phiếu thu/chi (0đ, số rất lớn, vượt quỹ, ngày tương lai/2020), sửa và hủy chứng từ (bút toán đảo, số dư về đúng), chuyển tiền quỹ ↔ ngân hàng, hóa đơn mua hàng NCC (hạn trả sai, trả thiếu, trả thừa, bấm đúp), nhập bảng lương từ Excel (file đúng, thiếu cột, trùng người, lương âm, ngày công 40, người lạ) → chốt → trả lương (thiếu quỹ bị chặn), kiểm quỹ (báo thiếu 100k), 6 báo cáo, 4 file Excel, thu học phí ra đúng PT/BC và bút toán, kế toán không vào được Tuyển sinh / Người dùng / Cài đặt, 390px.
 - **Sổ sách:** 0 bút toán lệch Nợ/Có; số dư từng quỹ và TK ngân hàng theo chứng từ khớp với sổ cái.
 - **Lỗi đã sửa:** STT 1, 2, 9, 10, 11, 14 (cùng 3, 4 ở phần thu học phí).
-- **Chờ quyết:** STT 15 (số dư đầu kỳ chưa vào sổ cái), 16 (ứng lương treo TK 334), 17 (thu lùi ngày, khóa sổ), 18 (thời điểm ghi doanh thu), 24 (tự tạo nhân sự khi nhập lương), 33 (TK nhận học phí mặc định).
+- **Việc chờ quyết đã xử lý:** STT 15, 16, 17, 18, 33. **Để lại:** 24 (tự tạo nhân sự khi nhập lương).
 
 ## Đã sửa (có test, build lại và thử lại trên app thử)
 
-| STT | Vai trò | Bước tái hiện | Mong đợi | Thực tế (trước khi sửa) | Mức |
-|---|---|---|---|---|---|
+| STT | Vai trò | Bước tái hiện | Mong đợi | Thực tế (trước khi sửa) | Mức | Trạng thái |
+|---|---|---|---|---|---|---|
 | 1 | Kế toán | Quỹ tiền mặt còn 50,5 tr → lập Phiếu chi 60 tr | Chặn: quỹ không đủ tiền | Lưu được, **quỹ âm −9,5 tr**; sửa phiếu lên 80 tr cũng lưu được | **Cao** |
 | 2 | Kế toán | Chi phí › hóa đơn NCC › Trả 5 tr, **bấm đúp** nút lưu | Trả 1 lần | Ra **2 phiếu chi** (trả 10 tr). Lỗi chung mọi form: bấm đúp gửi 2 lần | **Cao** |
 | 3 | QL/Kế toán | Thu học phí, ngày thu 20/01/2027 (tương lai) | Chặn | Lưu được, phiếu thu tháng 01/2027 | TB |
@@ -45,29 +45,29 @@ select count(*) from "WaitlistEntry" where status='PLACED' and "enrollmentId" is
 update "WaitlistEntry" set status='WAITING', "classId"=null, "placedAt"=null, "placedById"=null where status='PLACED' and "enrollmentId" is null;
 ```
 
-## Chờ quyết (nghiệp vụ, chưa sửa)
+## Chờ quyết → đã xử lý theo đề xuất (14/12/2026)
 
-| STT | Vai trò | Bước tái hiện | Mong đợi | Thực tế | Mức |
-|---|---|---|---|---|---|
-| 15 | Kế toán | Tổng hợp (bảng cân đối số phát sinh) | TK 1111 = sổ quỹ (20,5 tr) | Sổ cái báo 1111 **Có 29,5 tr**, vì **số dư đầu kỳ** của quỹ/ngân hàng (khai ở Danh mục) không có bút toán. Cần bút toán số dư đầu (Nợ 111/112 – Có 411)? | **Cao** |
-| 16 | Kế toán | Bảng lương có “Ứng lương” 2 tr → chốt → trả lương | 334 về 0 | 334 còn Có 2 tr (ứng lương không bù trừ 141/111). Báo cáo Công nợ lại ghi “lương còn phải trả 0đ” → 2 chỗ lệch nhau | TB |
-| 17 | QL | Thu học phí ngày 01/01/2020 | Chặn ngày quá cũ / trước ngày chốt / kỳ đã khóa sổ | Lưu được, rơi vào năm 2020 (sổ cái 131 đầu kỳ âm). Có cần khóa sổ theo tháng? | TB |
-| 18 | QL | Thu 1 phần cho khóa chưa xếp lớp | Doanh thu ghi khi khai giảng (theo chú thích) | Doanh thu 5113 ghi **ngay khi thu lần đầu** đủ cả học phí chốt (8,6 tr), dù chưa có lớp | TB |
-| 19 | Quản lý/Admin | Lớp chạy qua Tết | Có ngày nghỉ lễ, tự lùi buổi | Không có danh mục ngày nghỉ; phải “Cho nghỉ buổi” từng buổi | TB |
-| 20 | Quản lý | Cho học viên vào lớp đã học 12/30 buổi | Học phí theo buổi còn lại? | Vẫn tính trọn khóa; tự sửa tay | TB |
-| 21 | Admin | Nhập Excel: 2 anh em chung SĐT phụ huynh | Nhập cả 2 | Dòng thứ 2 bị coi trùng và **bỏ qua mặc định**. Đề xuất: trùng = cùng SĐT **và** cùng tên | TB |
-| 22 | Admin | File có 1 dòng lỗi | Nhập các dòng đúng, bỏ dòng lỗi | Cả file bị chặn | Thấp |
-| 23 | Sale | Thêm học viên chờ lớp có SĐT của khách sale khác, tick “Vẫn thêm” | Chặn / cần quản lý duyệt | Sale tự lấy được khách của người khác | TB |
-| 24 | Kế toán | Nhập bảng lương có người chưa có hồ sơ | Hỏi trước | Tự tạo nhân sự mới “NV-01” | Thấp |
-| 25 | Giáo viên | Giáo viên ốm, muốn báo nghỉ buổi | Tự “Cho nghỉ buổi” hoặc gửi yêu cầu | Menu ⋮ của giáo viên chỉ có “Điểm danh”; phải nhờ quản lý | Thấp |
-| 26 | Sale | Ghi trao đổi, “ngày làm tiếp” ở quá khứ | Cảnh báo | Lưu im lặng | Thấp |
-| 27 | Admin | Nhập lại cùng file | Không nhân đôi | Dòng **không có SĐT hợp lệ** bị nhập lần 2 | Thấp |
-| 28 | Admin | Nhập tên có emoji “Bé Na 🌸” | Theo chuẩn tên | Nhận | Thấp |
-| 29 | Admin | Chia data | “Tổng 28/28 hồ sơ” | “Tổng 0/30” (đếm theo STT, file có STT trống) | Thấp |
-| 30 | Admin | Trang “Đợt nhập & chia data” | Có nút nhập / chỉ chỗ nhập | Không có, phải về Data đăng ký | Thấp |
-| 31 | Mọi vai trò | Ô số vượt min/max | Thông báo tiếng Việt | Thông báo tiếng Anh của trình duyệt (tùy ngôn ngữ máy) | Thấp |
-| 32 | QL/Kế toán | Ô tiền gõ “-100000” | Báo lỗi số âm | Tự bỏ dấu “-” thành 100.000 (dễ nhầm) | Thấp |
-| 33 | QL | Thu học phí: tài khoản nhận mặc định | “Vietcombank – TK thu học phí” | Mặc định “Techcombank – TK chi” (xếp theo chữ cái) | Thấp |
+| STT | Vai trò | Bước tái hiện | Mong đợi | Thực tế | Mức | Trạng thái |
+|---|---|---|---|---|---|---|
+| 15 | Kế toán | Tổng hợp (bảng cân đối số phát sinh) | TK 1111 = sổ quỹ (20,5 tr) | Sổ cái báo 1111 **Có 29,5 tr**, vì **số dư đầu kỳ** của quỹ/ngân hàng (khai ở Danh mục) không có bút toán. Cần bút toán số dư đầu (Nợ 111/112 – Có 411)? | **Cao** | ✅ Đã sửa (4583a82): bút toán SDĐK Nợ 1111/1121 – Có 411, sửa ở Danh mục; thử lại: sổ quỹ = sổ cái cả 3 quỹ |
+| 16 | Kế toán | Bảng lương có “Ứng lương” 2 tr → chốt → trả lương | 334 về 0 | 334 còn Có 2 tr (ứng lương không bù trừ 141/111). Báo cáo Công nợ lại ghi “lương còn phải trả 0đ” → 2 chỗ lệch nhau | TB | ✅ Đã sửa (4583a82): bảng lương cảnh báo khi ứng lương chưa có phiếu chi “Trả lương” tương ứng |
+| 17 | QL | Thu học phí ngày 01/01/2020 | Chặn ngày quá cũ / trước ngày chốt / kỳ đã khóa sổ | Lưu được, rơi vào năm 2020 (sổ cái 131 đầu kỳ âm). Có cần khóa sổ theo tháng? | TB | ✅ Đã sửa (4583a82): khóa sổ theo tháng (admin, Danh mục), chặn lập/sửa/hủy chứng từ và thu học phí trong tháng khóa; thử lại: bị chặn |
+| 18 | QL | Thu 1 phần cho khóa chưa xếp lớp | Doanh thu ghi khi khai giảng (theo chú thích) | Doanh thu 5113 ghi **ngay khi thu lần đầu** đủ cả học phí chốt (8,6 tr), dù chưa có lớp | TB | ✅ Đã sửa (4583a82): thu trước khi có lớp ghi Có 3387, xếp lớp mới chuyển sang 5113; dữ liệu cũ giữ nguyên; thử lại đúng |
+| 19 | Quản lý/Admin | Lớp chạy qua Tết | Có ngày nghỉ lễ, tự lùi buổi | Không có danh mục ngày nghỉ; phải “Cho nghỉ buổi” từng buổi | TB | ✅ Đã sửa (72b58e4): lịch nghỉ lễ/Tết ở Cài đặt (mặc định 2027, mùng 1 Tết = 06/02/2027); buổi rơi vào ngày nghỉ tự nghỉ, lớp lùi ngày kết thúc; thử lại đúng |
+| 20 | Quản lý | Cho học viên vào lớp đã học 12/30 buổi | Học phí theo buổi còn lại? | Vẫn tính trọn khóa; tự sửa tay | TB | ⏸ Để lại: tính học phí theo buổi còn lại là chính sách giá, cần anh/chị quyết công thức; hiện vẫn sửa tay học phí chốt |
+| 21 | Admin | Nhập Excel: 2 anh em chung SĐT phụ huynh | Nhập cả 2 | Dòng thứ 2 bị coi trùng và **bỏ qua mặc định**. Đề xuất: trùng = cùng SĐT **và** cùng tên | TB | ✅ Đã sửa (72b58e4): trùng = cùng tên + cùng SĐT; anh em chung SĐT vẫn nhập, ghi chú “Chung SĐT với …” |
+| 22 | Admin | File có 1 dòng lỗi | Nhập các dòng đúng, bỏ dòng lỗi | Cả file bị chặn | Thấp | ✅ Đã sửa (72b58e4): tick “Bỏ qua dòng lỗi” để nhập các dòng đúng |
+| 23 | Sale | Thêm học viên chờ lớp có SĐT của khách sale khác, tick “Vẫn thêm” | Chặn / cần quản lý duyệt | Sale tự lấy được khách của người khác | TB | ✅ Đã sửa (72b58e4): sale không tạo được hồ sơ mới cho khách (cùng tên + SĐT) của sale khác; quản lý dùng “Giao lại” (có nhật ký) |
+| 24 | Kế toán | Nhập bảng lương có người chưa có hồ sơ | Hỏi trước | Tự tạo nhân sự mới “NV-01” | Thấp | ⏸ Để lại: tự tạo nhân sự giúp nhập nhanh; nên thêm bước hỏi khi có thời gian |
+| 25 | Giáo viên | Giáo viên ốm, muốn báo nghỉ buổi | Tự “Cho nghỉ buổi” hoặc gửi yêu cầu | Menu ⋮ của giáo viên chỉ có “Điểm danh”; phải nhờ quản lý | Thấp | ⏸ Để lại: cần quyết giáo viên tự cho nghỉ hay gửi yêu cầu cho quản lý duyệt |
+| 26 | Sale | Ghi trao đổi, “ngày làm tiếp” ở quá khứ | Cảnh báo | Lưu im lặng | Thấp | ✅ Đã sửa (72b58e4): ngày hẹn không chọn được / không lưu được ngày quá khứ |
+| 27 | Admin | Nhập lại cùng file | Không nhân đôi | Dòng **không có SĐT hợp lệ** bị nhập lần 2 | Thấp | ✅ Đã sửa (72b58e4): không có SĐT thì so tên + ngày sinh; nhập lại cùng file không nhân đôi |
+| 28 | Admin | Nhập tên có emoji “Bé Na 🌸” | Theo chuẩn tên | Nhận | Thấp | ✅ Đã sửa (72b58e4): họ tên chỉ nhận chữ cái, dấu cách và . - ' |
+| 29 | Admin | Chia data | “Tổng 28/28 hồ sơ” | “Tổng 0/30” (đếm theo STT, file có STT trống) | Thấp | ✅ Đã sửa (72b58e4): đếm theo hồ sơ thật (“Đã chọn x/28 hồ sơ”) |
+| 30 | Admin | Trang “Đợt nhập & chia data” | Có nút nhập / chỉ chỗ nhập | Không có, phải về Data đăng ký | Thấp | ✅ Đã sửa (72b58e4): thêm nút “Nhập Excel” ở trang Đợt nhập |
+| 31 | Mọi vai trò | Ô số vượt min/max | Thông báo tiếng Việt | Thông báo tiếng Anh của trình duyệt (tùy ngôn ngữ máy) | Thấp | ✅ Đã sửa (72b58e4): thông báo kiểm tra ô bằng tiếng Việt |
+| 32 | QL/Kế toán | Ô tiền gõ “-100000” | Báo lỗi số âm | Tự bỏ dấu “-” thành 100.000 (dễ nhầm) | Thấp | ⏸ Để lại: ô tiền vốn không nhận số âm (bỏ dấu “-”); rủi ro thấp |
+| 33 | QL | Thu học phí: tài khoản nhận mặc định | “Vietcombank – TK thu học phí” | Mặc định “Techcombank – TK chi” (xếp theo chữ cái) | Thấp | ✅ Đã sửa (72b58e4): TK có “thu học phí” trong tên được chọn mặc định |
 
 ## Đã thử và chạy đúng (không lỗi)
 
